@@ -420,20 +420,5 @@
         </div>
       </div>
     </div>
-    <script>
-      (function () {
-        const v = document.documentElement.getAttribute('data-app-version');
-        if (!v) return;
-        document.querySelectorAll('script[src],link[href]').forEach(el => {
-          const attr = el.tagName === 'LINK' ? 'href' : 'src';
-          const val = el.getAttribute(attr);
-          if (!val) return;
-          // только локальные файлы, не https://
-          if (/^https?:/.test(val)) return;
-          if (val.includes('?')) return; // уже есть query
-          el.setAttribute(attr, val + '?v=' + encodeURIComponent(v));
-        });
-      })();
-    </script>
   </body>
 </html>

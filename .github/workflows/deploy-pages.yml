@@ -5,19 +5,17 @@ on:
     branches:
       - main
       - dev
-      - rust-wasm
-  # Этот триггер гарантирует пересборку, если внешний скрипт обновил данные в корне
+  # Пересборка, если внешний скрипт обновил данные в main
   repository_dispatch:
     types: [webhook_update]
-  workflow_dispatch: # Позволит запустить деплой вручную кнопкой, если что-то пойдет не так
+  workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Запрещаем параллельные деплои, чтобы они не затирали друг друга. 
-# Ставим cancel-in-progress: false, чтобы сборки вставали в очередь и дев/прод не терялись.
+# Не даём параллельным деплоям затирать друг друга.
 concurrency:
   group: "pages"
   cancel-in-progress: false
@@ -26,73 +24,85 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # 1) Выкачиваем актуальный main (он всегда будет корнем сайта)
-      - name: Checkout main (Production Root)
+      # 1) Production: ветка main, публикуем только web/
+      - name: Checkout main (production)
         uses: actions/checkout@v4
         with:
           ref: main
-          path: workspace
+          path: main-src
 
-      # 2) Выкачиваем ветку dev для подпапки dev
-      - name: Checkout dev (Development Branch)
+      # 2) Preview: ветка dev, публикуем только web/ в /dev
+      - name: Checkout dev (preview)
         uses: actions/checkout@v4
         with:
           ref: dev
           path: dev-src
 
-      # 3) Выкачиваем ветку rust-wasm для подпапки wasm
-      - name: Checkout rust-wasm (WebAssembly Branch)
-        uses: actions/checkout@v4
-        with:
-          ref: rust-wasm
-          path: wasm-src
+      # 3) Корень сайта — production web
+      - name: Prepare production root
+        run: |
+          mkdir -p workspace
+          rsync -a --delete main-src/web/ workspace/
 
-      # 4) Собираем бутерброд: копируем dev в workspace/dev
-      - name: Prepare dev folder
+      # 4) /dev — preview web
+      - name: Prepare dev preview
         run: |
           mkdir -p workspace/dev
-          rsync -a --delete dev-src/ workspace/dev/
+          rsync -a --delete dev-src/web/ workspace/dev/
 
-      # 5) Собираем бутерброд: копируем web-папку rust-wasm в workspace/wasm
-      - name: Prepare wasm folder
+      # 5) /dev всегда работает на прод-базе
+      - name: Use production data for dev
         run: |
-          mkdir -p workspace/wasm
-          rsync -a --delete wasm-src/web/ workspace/wasm/
+          cp -f main-src/web/base.bin.br workspace/dev/base.bin.br
+          cp -f main-src/web/version.json workspace/dev/version.json
+          cp -f main-src/web/keaz-old-products.csv workspace/dev/keaz-old-products.csv 2>/dev/null || true
+          cp -f main-src/web/rzd.csv workspace/dev/rzd.csv 2>/dev/null || true
+          mkdir -p workspace/dev/src/addons
+          cp -f main-src/web/src/addons/products_spec* workspace/dev/src/addons/ 2>/dev/null || true
 
       # 6) Инжектим хэш KEAZ в конфиги
-      - name: Inject API Keys
+      - name: Inject API keys
         env:
           KEAZ_HASH: ${{ secrets.KEAZ_API_HASH }}
         run: |
           PROD_CONFIG="workspace/src/modules/utils/config.js"
           DEV_CONFIG="workspace/dev/src/modules/utils/config.js"
-          WASM_CONFIG="workspace/wasm/src/modules/utils/config.js"
 
-          # Замена для продакшена
           if [ -f "$PROD_CONFIG" ]; then
             sed -i "s|__API_KEY_PLACEHOLDER__|$KEAZ_HASH|g" "$PROD_CONFIG"
-            echo "SUCCESS: Key injected into Prod config"
+            echo "SUCCESS: Key injected into production config"
           else
-            echo "WARNING: Prod config not found!"
+            echo "WARNING: Production config not found!"
           fi
-          
-          # Замена для дева
+
           if [ -f "$DEV_CONFIG" ]; then
             sed -i "s|__API_KEY_PLACEHOLDER__|$KEAZ_HASH|g" "$DEV_CONFIG"
-            echo "SUCCESS: Key injected into Dev config"
+            echo "SUCCESS: Key injected into dev config"
           else
             echo "WARNING: Dev config not found!"
           fi
 
-          # Замена для wasm
-          if [ -f "$WASM_CONFIG" ]; then
-            sed -i "s|__API_KEY_PLACEHOLDER__|$KEAZ_HASH|g" "$WASM_CONFIG"
-            echo "SUCCESS: Key injected into WASM config"
-          else
-            echo "WARNING: WASM config not found!"
-          fi
+      # 7) Старый /wasm ведём на корень (переходный период)
+      # TODO: убрать после 2026-12-30, когда закладки на /wasm перестанут быть актуальными.
+      - name: Add /wasm redirect
+        run: |
+          mkdir -p workspace/wasm
+          cat > workspace/wasm/index.html <<'HTML'
+          <!doctype html>
+          <html lang="ru">
+          <head>
+            <meta charset="utf-8">
+            <meta name="robots" content="noindex">
+            <meta http-equiv="refresh" content="0; url=../">
+            <link rel="canonical" href="../">
+            <title>Поиск по прайс-листу</title>
+          </head>
+          <body>
+            <p>Приложение переехало в <a href="../">корень сайта</a>.</p>
+          </body>
+          </html>
+          HTML
 
-      # 5) Загружаем итоговый артефакт (содержит обновленный CSV, весь прод и папку /dev)
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -106,7 +116,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # 6) Публикуем на GitHub Pages
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

@@ -16,18 +16,26 @@ tests/                # queries.json + comparison harnesses
 
 ## Branches & deployment
 
-- `main` — production web UI root (`/`).
-- `dev` — dev preview (`/dev/`).
-- `rust-wasm` — WASM build + generated data (`/wasm/`).
+- `main` — production (Rust/WASM app from `web/`) at `/`.
+- `dev` — preview copy of `main` at `/dev/`.
+- `legacy/main`, `legacy/dev` — archived legacy JS app; not deployed.
+- `rust-wasm` — archived pre-promotion branch; kept temporarily for rollback.
 
-`.github/workflows/deploy-pages.yml` merges all three branches into one Pages artifact:
-`main` at root, `dev` at `/dev`, `rust-wasm/web` at `/wasm`.  `.github/workflows/build-wasm-base.yml` runs on `rust-wasm`, rebuilds the database, commits `base.bin.br`, `web/base.bin.br`, `web/version.json`, `web/src/addons/products_spec*`, then triggers Pages deploy. (`base.csv` is gitignored and not committed.)
+`.github/workflows/deploy-pages.yml` publishes `main:web/` at the site root and `dev:web/` at `/dev`. The dev preview always receives the production database (`base.bin.br`, `version.json`, `products_spec*`) at deploy time. `/wasm/` is a temporary redirect to `/`.
 
-If you change the Rust `#[wasm_bindgen]` API, the updated glue must land on `rust-wasm` and the Pages deploy must run before users see it.
+`.github/workflows/build-wasm-base.yml` runs on `main`, rebuilds the database, commits `base.bin.br`, `web/base.bin.br`, `web/version.json`, `web/src/addons/products_spec*`, then triggers Pages deploy. (`base.csv` is gitignored and not committed.)
+
+If you change the Rust `#[wasm_bindgen]` API, the updated glue must land on `main` and the Pages deploy must run before users see it.
+
+## Release
+
+- App version is `data-app-version` in `web/index.html`; user-facing notes are `web/src/addons/whatsnew/Release.md`.
+- Tag releases as `vX.Y.Z` on `main` after the Pages deploy is green.
+- Bump the explicit `?v=` query strings in `web/index.html` when changing CSS/JS/release notes; the inline cache-buster is gone.
 
 ## Scheduled build reliability
 
-`build-wasm-base.yml` has an internal `schedule: cron: "35 3 * * *"` (03:35 UTC = 06:35 MSK), but GitHub Actions scheduled workflows have been experiencing platform-wide multi-hour delivery delays. The workflow also accepts `workflow_dispatch` and has a daily idempotency check + concurrency guard, so it is safe to trigger from an external scheduler.
+`build-wasm-base.yml` has an internal `schedule: cron: "35 3 * * *"` (03:35 UTC = 06:35 MSK), but GitHub Actions scheduled workflows have been experiencing platform-wide multi-hour delivery delays. The workflow accepts `workflow_dispatch` and has a daily idempotency check + concurrency guard, so it is safe to trigger from an external scheduler. It lives on `main` and builds the database there.
 
 Use `automation/trigger_wasm_build.py` with a fine-grained PAT that has `Actions: write`:
 
@@ -36,7 +44,7 @@ export GITHUB_TOKEN=ghp_...
 python automation/trigger_wasm_build.py
 ```
 
-Schedule the script at 03:35 UTC (e.g. via cron-job.org, Cloudflare Workers Cron, or a server cron). The workflow itself will skip if a successful run already completed today.
+Schedule the script at 03:35 UTC (e.g. via cron-job.org, Cloudflare Workers Cron, or a server cron). The workflow itself will skip if a successful run already completed today. The script dispatches the workflow on `ref: main`.
 
 ## Build commands
 
@@ -97,14 +105,14 @@ python -m http.server 8000
 
 Do **not** open `index.html` directly from `file://` — ES modules and the WASM worker need an HTTP origin.
 
-The app caches `base.bin.br` in IndexedDB; `version.json` drives background updates. The CSP in `index.html` only allows `'self'`, `blob:`, `data:`, and `https://keaz.ru` for `connect-src`.
+The app caches `base.bin.br` in IndexedDB; `version.json` drives background updates. The CSP in `index.html` only allows `'self'`, `blob:`, `data:`, and `https://keaz.ru` for `connect-src`. Local assets carry explicit `?v=` query strings; the old inline cache-buster was removed because CSP blocked it.
 
 `web/src/modules/utils/config.js` contains `__API_KEY_PLACEHOLDER__`; CI replaces it with `secrets.KEAZ_API_HASH`. Local tests of the availability API will fail unless you provide a real hash.
 
 ## Testing quirks
 
-- **Rust tests:** `cargo test -p search-core` (6 tests, passes). `cargo test --workspace` fails due to stale benchmark binaries.
-- **JS comparison harness:** `tests/run_js.mjs` hard-codes absolute paths to `/home/uglesha/Документы/Prod/Git/main/src` and `/home/uglesha/Документы/Prod/Git/main/base.csv`. It is not self-contained and will not run in a fresh checkout.
+- **Rust tests:** `cargo test -p search-core` (6 tests, passes). `.github/workflows/rust.yml` runs the same tests plus a `wasm32-unknown-unknown` build on `main`/`dev`. `cargo test --workspace` still fails due to stale benchmark binaries.
+- **JS comparison harness:** `tests/run_js.mjs` hard-codes absolute paths to a legacy checkout (`.../main/src` and `.../main/base.csv`). It is not self-contained and will not run against the current `web/` layout without edits.
 - `tests/results_*.json` are gitignored and produced by the harnesses.
 
 ## Generated artifacts & `.gitignore`

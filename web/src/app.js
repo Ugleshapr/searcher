@@ -468,8 +468,7 @@ class PriceListSearchApp {
       if (window.ProductModal && typeof window.ProductModal.open === 'function') {
         window.ProductModal.open({ art, name: rawName });
       } else {
-        const url = `product/product.html?art=${encodeURIComponent(art)}&name=${encodeURIComponent(rawName)}`;
-        window.open(url, '_blank', 'noopener');
+        console.error('[app] ProductModal недоступен: карточка товара не открыта');
       }
     };
 
