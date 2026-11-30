@@ -3,56 +3,45 @@
 """
 Единый автоматизированный пайплайн подготовки данных (Files + Params):
 1. Читает настройки из enrichment_config.json
-2. Фильтрует products_files.csv и подменяет ссылки -> products_files_filtered.csv
+2. Нормализует ссылки в products_files.csv (delete/replacements) -> products_files_filtered.csv
 3. Фильтрует base.csv и обогащает характеристики из спецификаций -> enriched.csv
+
+Фильтрация документов по типам живёт в make_base_auto.py и doc_filter.py.
 """
 
 import sys
 import re
-import json
 from pathlib import Path
 import pandas as pd
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-CONFIG_PATH = SCRIPT_DIR / "enrichment_config.json"
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 
-def load_config() -> dict:
-    if not CONFIG_PATH.exists():
-        print(f"[!] Конфиг {CONFIG_PATH.name} не найден!")
-        sys.exit(1)
-    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+from doc_filter import load_config, normalize_doc_line
 
 def clean_val(s: str) -> str:
     return str(s).strip().strip("'").strip('"') if pd.notna(s) else ""
 
-# ─────────────────── 1. Фильтрация файлов и замена URL ───────────────────
+# ─────────────────── 1. Нормализация ссылок ───────────────────
 def process_files(config: dict, input_file: Path, output_file: Path):
     if not input_file.exists():
         print(f"[!] Файл документов {input_file.name} не найден. Пропуск.")
         return False
 
-    cfg = config.get("files_filtering", {})
-    keywords = cfg.get("keywords", [])
-    delete_urls = set(cfg.get("delete_urls", []))
-    replacements = cfg.get("url_replacements", {})
-
-    print(f"[*] Фильтрация файлов: {input_file.name} -> {output_file.name}")
-    kw_pattern = re.compile("|".join(re.escape(k) for k in keywords), re.IGNORECASE) if keywords else None
+    print(f"[*] Нормализация ссылок: {input_file.name} -> {output_file.name}")
 
     count = 0
     with open(input_file, "r", encoding="utf-8", errors="ignore") as infile, \
          open(output_file, "w", encoding="utf-8") as outfile:
         for line in infile:
-            if any(del_url in line for del_url in delete_urls):
+            normalized = normalize_doc_line(line, config)
+            if normalized is None:
                 continue
-            for old_u, new_u in replacements.items():
-                line = line.replace(old_u, new_u)
-            if kw_pattern is None or kw_pattern.search(line):
-                outfile.write(line)
-                count += 1
+            outfile.write(normalized)
+            count += 1
 
-    print(f"[✓] Документов сохранено: {count}")
+    print(f"[✓] Документов после нормализации URL: {count}")
     return True
 
 # ─────────────────── 2. Обогащение параметров (enriched.csv) ───────────────

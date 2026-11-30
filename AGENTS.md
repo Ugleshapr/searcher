@@ -75,7 +75,9 @@ cargo build --release -p search-packer --bin search-packer
 python automation/run_pipeline.py
 ```
 
-Pipeline order: download `keaz_import.zip` → `enrich_and_filter.py` → `make_base_auto.py` → `search-packer` → `process_specs.py` → cleanup.
+Pipeline order: download `keaz_import.zip` → `enrich_and_filter.py` (URL normalization + params) → `make_base_auto.py` (docs type filter + `base.csv`) → `search-packer` → `process_specs.py` → cleanup.
+
+Document type filtering is defined once in `automation/enrichment_config.json` → `files_filtering.include_patterns` and applied only by `make_base_auto.py` via `automation/doc_filter.py`. `enrich_and_filter.py` no longer filters by document type; it only applies `delete_urls`/`url_replacements`. The unified list includes `ПС` as a standalone token and `инструкция`; certificates are limited to `сертификат ТР ТС` to preserve the previous actual output.
 
 Outputs:
 
@@ -130,6 +132,7 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 
 - **Rust tests:** `cargo test -p search-core` (7 tests, passes). `.github/workflows/rust.yml` runs the same tests plus a `wasm32-unknown-unknown` build on `main`/`dev`. `cargo test --workspace` still fails due to stale benchmark binaries.
 - **JS search tests:** `node --test tests/search.test.mjs` covers the normalizer and ranking regressions; the same command runs in `rust.yml`.
+- **Python doc filter tests:** `python3 tests/test_doc_filter.py` covers the unified document rules (`ПС`, instructions, certificates, English exclusion) and URL normalization.
 - **JS comparison harness:** `tests/run_js.mjs` hard-codes absolute paths to a legacy checkout (`.../main/src` and `.../main/base.csv`). It is not self-contained and will not run against the current `web/` layout without edits.
 - `tests/results_*.json` are gitignored and produced by the harnesses.
 

@@ -9,6 +9,12 @@ from urllib.error import URLError, HTTPError
 import pandas as pd
 import csv
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from doc_filter import is_wanted_doc
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 SOURCE_URL = "https://files.keaz.ru/ftp/keaz.xls?1755595229"
@@ -154,34 +160,6 @@ def _find_products_files_csv(search_dir: Path) -> Path | None:
             return p
     return None
 
-def _is_en_text(s: str) -> bool:
-    if not s:
-        return False
-    # считаем английским, если есть "(En)" или отдельное слово en/eng/english
-    return bool(re.search(r"\(\s*en\s*\)", s, flags=re.IGNORECASE) or
-                re.search(r"\b(en|eng|english)\b", s, flags=re.IGNORECASE))
-
-def _is_wanted_doc(category: str, title: str) -> bool:
-    """
-    Нужны только:
-      - Каталог/Каталоги
-      - Руководство по эксплуатации
-      - РЭ (как отдельное слово)
-      - Паспорт
-      - Опросный
-      - Сертификат
-    """
-    s = f"{category or ''} {title or ''}"
-    if _is_en_text(s):
-        return False
-    has_catalog = re.search(r"каталог", s, flags=re.IGNORECASE) is not None
-    has_re_full = re.search(r"руководств[оа]\s*по\s*эксплуатац", s, flags=re.IGNORECASE) is not None
-    has_re_abbr = re.search(r"(?<![А-Яа-яA-Za-z])РЭ(?![А-Яа-яA-Za-z])", s) is not None
-    has_passport = re.search(r"паспорт", s, flags=re.IGNORECASE) is not None
-    has_oprosny   = re.search(r"опросн", s, flags=re.IGNORECASE) is not None
-    has_sert   = re.search(r"сертификат", s, flags=re.IGNORECASE) is not None
-    return bool(has_catalog or has_re_full or has_re_abbr or has_passport or has_oprosny or has_sert)
-
 def build_docs_map_from_csv(csv_path: Path) -> dict:
     """
     Возвращает словарь: art(str) -> list[str] вида 'Название URL'.
@@ -189,7 +167,26 @@ def build_docs_map_from_csv(csv_path: Path) -> dict:
     Колонки: 0=Артикул, 1=Категория, 2=Название, 3=URL
     """
     try:
-        df = pd.read_csv(csv_path, sep=';', header=None, dtype=str, encoding='utf-8', engine='python')
+        df = pd.read_csv(
+            csv_path,
+            sep=';',
+            header=None,
+            dtype=str,
+            encoding='utf-8',
+            engine='python',
+            on_bad_lines='skip',
+        )
+    except TypeError:
+        # pandas < 1.3
+        df = pd.read_csv(
+            csv_path,
+            sep=';',
+            header=None,
+            dtype=str,
+            encoding='utf-8',
+            engine='python',
+            error_bad_lines=False,
+        )
     except Exception as e:
         print(f"[!] Не удалось прочитать {csv_path.name}: {e}")
         return {}
@@ -206,9 +203,11 @@ def build_docs_map_from_csv(csv_path: Path) -> dict:
     df["Название"]  = df["Название"].map(strip_outer_single_quotes)
     df["URL"]       = df["URL"].astype(str).str.strip()
 
-    # фильтр по типам документов + не EN
-    mask = df.apply(lambda r: _is_wanted_doc(r["Категория"], r["Название"]), axis=1)
+    # единственная фильтрация по типам документов + не EN
+    total_before = len(df)
+    mask = df.apply(lambda r: is_wanted_doc(r["Категория"], r["Название"]), axis=1)
     df = df[mask & df["Артикул"].ne("") & df["URL"].ne("")]
+    print(f"[i] Документы: отобрано {len(df)} из {total_before} по правилам doc_filter")
 
     # группировка по артикулу с устранением дублей по URL (сохранить порядок)
     docs_map = {}
