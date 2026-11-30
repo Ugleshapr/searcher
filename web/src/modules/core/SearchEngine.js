@@ -132,7 +132,11 @@ export class SearchEngine {
         
         if (inName || inArt) it.__score += 1000;
 
-        const wre = this._wordRegex(p);
+        // Бонус за границу слова не даём однобуквенным буквенным токенам:
+        // иначе вариант с лишним суффиксом ("D1250H-D-MR2") обгоняет базовый
+        // "D1250H-MR2" только за счёт отдельной буквы D.
+        const boundaryAllowed = !(p.length === 1 && /[a-zа-яё]/i.test(p));
+        const wre = boundaryAllowed ? this._wordRegex(p) : null;
         if (wre && wre.test(nd)) it.__score += 300;
         if (permitArticle && wre && wre.test(ad)) it.__score += 200;
 

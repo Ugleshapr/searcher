@@ -93,7 +93,24 @@ Outputs:
 
 `crates/search-core/web/pkg/` contains an older generated set that does **not** export `get_all_items_json` / `search_articles_json`. Do not treat it as the source of truth for the web app.
 
-The repo does not record the exact wasm-pack/wasm-bindgen invocation. After changing exports in `crates/search-core/src/lib.rs`, regenerate the glue and copy the resulting files into `web/pkg/`.
+The repo does not rely on `wasm-pack`; regenerate the glue with the `wasm-bindgen` CLI version that matches `Cargo.lock` (currently 0.2.130):
+
+```bash
+cargo build --release --target wasm32-unknown-unknown -p search-core
+wasm-bindgen target/wasm32-unknown-unknown/release/search_core.wasm \
+  --target web --out-dir /tmp/search-core-pkg --out-name search_core
+
+cp /tmp/search-core-pkg/search_core.js \
+   /tmp/search-core-pkg/search_core_bg.wasm \
+   /tmp/search-core-pkg/search_core.d.ts \
+   /tmp/search-core-pkg/search_core_bg.wasm.d.ts \
+   web/pkg/
+
+# wasm-bindgen omits the cache-buster; add the current app version.
+sed -i "s|new URL('search_core_bg.wasm', import.meta.url)|new URL('search_core_bg.wasm?v=V2.2.1', import.meta.url)|" web/pkg/search_core.js
+```
+
+Keep `web/pkg/package.json` as-is (wasm-bindgen does not generate it). Also bump the `search_core.js?v=...` import in `web/worker.js` to the same version.
 
 ## Local web development
 
@@ -111,7 +128,8 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 
 ## Testing quirks
 
-- **Rust tests:** `cargo test -p search-core` (6 tests, passes). `.github/workflows/rust.yml` runs the same tests plus a `wasm32-unknown-unknown` build on `main`/`dev`. `cargo test --workspace` still fails due to stale benchmark binaries.
+- **Rust tests:** `cargo test -p search-core` (7 tests, passes). `.github/workflows/rust.yml` runs the same tests plus a `wasm32-unknown-unknown` build on `main`/`dev`. `cargo test --workspace` still fails due to stale benchmark binaries.
+- **JS search tests:** `node --test tests/search.test.mjs` covers the normalizer and ranking regressions; the same command runs in `rust.yml`.
 - **JS comparison harness:** `tests/run_js.mjs` hard-codes absolute paths to a legacy checkout (`.../main/src` and `.../main/base.csv`). It is not self-contained and will not run against the current `web/` layout without edits.
 - `tests/results_*.json` are gitignored and produced by the harnesses.
 

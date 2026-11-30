@@ -221,11 +221,16 @@ impl SearchEngine {
                     *score += 1000;
                 }
 
-                // Word boundary match
-                if self.word_regex_match(nd, p) {
+                // Word boundary match.
+                // A single alphabetic character (D/R/M/S) is too weak for a
+                // boundary bonus: it gives extra credit to variant suffixes
+                // like "D1250H-D-MR2" over the base "D1250H-MR2".
+                let allow_boundary_bonus =
+                    p.chars().count() > 1 || !p.chars().any(|c| c.is_alphabetic());
+                if allow_boundary_bonus && self.word_regex_match(nd, p) {
                     *score += 300;
                 }
-                if permit_article && self.word_regex_match(ad, p) {
+                if allow_boundary_bonus && permit_article && self.word_regex_match(ad, p) {
                     *score += 200;
                 }
 
@@ -554,6 +559,22 @@ mod tests {
         let res_smart = engine.search("автомотический", 10, true);
         assert_eq!(res_smart.total, 1);
         assert_eq!(res_smart.results[0].article, "100001");
+    }
+
+    #[test]
+    fn test_single_letter_variant_does_not_outrank_base_model() {
+        let items = vec![
+            create_test_item(
+                "Выключатель автоматический OptiMat D1250H-D-MR2-У3",
+                "321644",
+            ),
+            create_test_item("Выключатель автоматический OptiMat D1250H-MR2-У3", "307839"),
+        ];
+        let engine = SearchEngine::new(items);
+
+        let res = engine.search("OptiMat D MR2 1250", 10, false);
+        assert!(res.total >= 2);
+        assert_eq!(res.results[0].article, "307839");
     }
 
     #[test]

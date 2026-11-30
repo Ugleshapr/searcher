@@ -1,6 +1,6 @@
-import { Normalizer } from './modules/core/Normalizer.js';
+import { Normalizer } from './modules/core/Normalizer.js?v=V2.2.1';
 import { DataLoader } from './modules/core/DataLoader.js';
-import { SearchEngine } from './modules/core/SearchEngine.js';
+import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.2.1';
 import { TableRenderer } from './modules/ui/TableRenderer.js';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
 import { AvailabilityService } from './addons/AvailabilityService.js';
