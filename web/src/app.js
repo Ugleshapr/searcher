@@ -2,7 +2,7 @@ import { Normalizer } from './modules/core/Normalizer.js';
 import { DataLoader } from './modules/core/DataLoader.js';
 import { SearchEngine } from './modules/core/SearchEngine.js';
 import { TableRenderer } from './modules/ui/TableRenderer.js';
-import { WhatsNew } from './modules/ui/WhatsNew.js';
+import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
 import { AvailabilityService } from './addons/AvailabilityService.js';
 import { debounce, pluralRu } from './modules/utils/helpers.js';
 import { DbLoader } from './modules/utils/db_loader.js';
@@ -103,7 +103,6 @@ class PriceListSearchApp {
       });
       await this.dbLoader.start();
 
-      this._updateInfoTooltip();
       this.showSearchSection();
       this._fitResultsHeight();
 
@@ -602,51 +601,6 @@ class PriceListSearchApp {
 
     box.style.maxHeight = h + 'px';
     box.style.overflowY = 'auto';
-  }
-
-  _updateInfoTooltip() {
-    const host = document.getElementById('datasetInfo');
-    if (!host) return;
-
-    host.style.display = 'inline-flex';
-
-    if (!host.querySelector('#helpLink')) {
-      host.insertAdjacentHTML(
-        'beforeend',
-        `<button type="button" id="helpLink" class="info-circle" title="Открыть аккумулятор">?</button>`
-      );
-      const help = host.querySelector('#helpLink');
-      help?.addEventListener('click', () => {
-        window.open(
-          'https://forms.yandex.ru/u/691c525095add5da586b5053',
-          '_blank',
-          'noopener'
-        );
-      });
-    }
-
-    if (!host.querySelector('#dataInfo')) {
-      host.insertAdjacentHTML(
-        'beforeend',
-        `<button type="button" id="dataInfo" class="info-circle" data-bs-toggle="tooltip" data-bs-html="true" data-bs-placement="top" title="">i</button>`
-      );
-    }
-
-    const el = host.querySelector('#dataInfo');
-    const total = Array.isArray(this.data) ? this.data.length : 0;
-    const html = `Загружено записей: <b>${total.toLocaleString('ru-RU')}</b><br>Номер версии: <b>${APP_VERSION}</b>`;
-    el?.setAttribute('data-bs-title', html);
-    el?.setAttribute('title', '');
-
-    if (el && window.bootstrap?.Tooltip) {
-      const t = window.bootstrap.Tooltip.getInstance(el);
-      if (t) t.dispose();
-      new window.bootstrap.Tooltip(el, {
-        html: true,
-        sanitize: false,
-        placement: 'top',
-      });
-    }
   }
 
   _setupDropdownHandlers() {

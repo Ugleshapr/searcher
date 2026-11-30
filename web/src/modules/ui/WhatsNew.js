@@ -2,7 +2,6 @@ export class WhatsNew {
   constructor(appVersion) {
     this.appVersion = appVersion;
     this.storageKey = `v_whatsnew_${appVersion}`;
-    this.infoBtnSelector = '#dataInfo';
     this.triedAutoShow = false;
   }
 
@@ -150,14 +149,6 @@ export class WhatsNew {
       this.triedAutoShow = true;
       this.maybeAutoShow();
     }, { once: true });
-
-    // Клик по кнопке "i"
-    document.addEventListener('click', e => {
-      const infoBtn = e.target.closest(this.infoBtnSelector);
-      if (!infoBtn) return;
-      if (this.isFilterActive() || this.isCopyActive()) return;
-      this.open(false);
-    });
   }
 
   checkVersionChange() {

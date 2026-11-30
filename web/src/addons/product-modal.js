@@ -196,6 +196,28 @@
       }
     });
 
+    // Копирование всей группы по двойному клику на её заголовок
+    _modalEl.querySelector('#pmBody').addEventListener('dblclick', e => {
+      const title = e.target.closest('.pm-group-title');
+      if (!title) return;
+      e.preventDefault();
+
+      const group = title.closest('.pm-group');
+      if (!group) return;
+
+      const name = title.querySelector('span')?.textContent?.trim() || '';
+      const lines = [...group.querySelectorAll('.pm-row')].map(
+        tr => `${tr.dataset.key || ''}\t${tr.dataset.val || ''}`
+      );
+      if (!lines.length) return;
+
+      const text = `[${name}]\n${lines.join('\n')}`;
+      navigator.clipboard
+        .writeText(text)
+        .then(() => showToast(`Группа «${name}» скопирована`))
+        .catch(() => showToast('Не удалось скопировать группу'));
+    });
+
     // Закрытие по Escape
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && _modalEl && _modalEl.classList.contains('is-open')) {
@@ -230,7 +252,7 @@
     const gEl = document.createElement('div');
     gEl.className = 'pm-group';
     gEl.innerHTML = `
-      <div class="pm-group-title">
+      <div class="pm-group-title" title="Двойной клик — скопировать группу">
         <span>${escapeHTML(g.group_name)}</span>
         <span class="pm-group-pill">${g.items.length}</span>
       </div>
