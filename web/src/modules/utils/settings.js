@@ -5,6 +5,7 @@
   const RELAXED_KEY = 'plRelaxedSearch';
   const OPRESH_KEY = 'plOpreshMode';
   const DEFAULT_COLOR = '#21808d';
+  const DARK_DEFAULT_COLOR = '#58a366';
 
   const $ = id => document.getElementById(id);
 
@@ -100,9 +101,12 @@
     return `#${toHex(f(0))}${toHex(f(2))}${toHex(f(4))}`;
   };
 
-  const loadStoredColor = () => {
+  const defaultColorForTheme = theme =>
+    theme === 'dark' ? DARK_DEFAULT_COLOR : DEFAULT_COLOR;
+
+  const loadStoredColor = theme => {
     const saved = localStorage.getItem(COLOR_KEY);
-    const hex = normalizeHex(saved) || DEFAULT_COLOR;
+    const hex = normalizeHex(saved) || defaultColorForTheme(theme);
     applyColor(hex);
     return hex;
   };
@@ -126,8 +130,8 @@
     // глобальный объект настроек
     const appSettings = (window.AppSettings = window.AppSettings || {});
 
-    const currentColor = loadStoredColor();
     const currentTheme = loadStoredTheme();
+    const currentColor = loadStoredColor(currentTheme);
     loadStoredArtLabel(appSettings);
     loadStoredRelaxed(appSettings);
     loadStoredOpresh(appSettings);
@@ -140,6 +144,12 @@
         const next = current === 'dark' ? 'light' : 'dark';
         applyTheme(next);
         localStorage.setItem(THEME_KEY, next);
+        if (!localStorage.getItem(COLOR_KEY)) {
+          const hex = defaultColorForTheme(next);
+          applyColor(hex);
+          const colorInput = $('accentColorInput');
+          if (colorInput) colorInput.value = hex;
+        }
         themeToggleBtn.title = next === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
       });
     }
@@ -212,7 +222,12 @@
       menu.style.top = `${rect.bottom + window.scrollY + 4}px`;
       menu.style.right = `${window.innerWidth - rect.right - window.scrollX}px`;
 
-      if (input) input.value = localStorage.getItem(COLOR_KEY) || DEFAULT_COLOR;
+      if (input)
+        input.value =
+          localStorage.getItem(COLOR_KEY) ||
+          defaultColorForTheme(
+            document.documentElement.getAttribute('data-theme') || 'light'
+          );
       if (artCheckbox) artCheckbox.checked = !!appSettings.addArtLabel;
       if (relaxedCheckbox)
         relaxedCheckbox.checked = !!appSettings.relaxedSearch;
@@ -245,8 +260,11 @@
 
     resetBtn.onclick = () => {
       localStorage.removeItem(COLOR_KEY);
-      applyColor(DEFAULT_COLOR);
-      if (input) input.value = DEFAULT_COLOR;
+      const hex = defaultColorForTheme(
+        document.documentElement.getAttribute('data-theme') || 'light'
+      );
+      applyColor(hex);
+      if (input) input.value = hex;
       close();
     };
   };

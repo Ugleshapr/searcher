@@ -125,3 +125,44 @@
   width: 180px;
 }
 
+/* ===== Dark theme (Nothing OS 5) ===== */
+
+[data-theme='dark'] .catalog-breadcrumb .catalog-crumb {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+[data-theme='dark'] .catalog-breadcrumb .catalog-crumb:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme='dark'] .catalog-breadcrumb .catalog-crumb.is-current {
+  background: rgba(var(--color-primary-rgb, 88, 163, 102), 0.14);
+  border-color: rgba(var(--color-primary-rgb, 88, 163, 102), 0.3);
+  color: var(--color-primary);
+}
+
+[data-theme='dark'] .catalog-breadcrumb .catalog-sep {
+  color: rgba(255, 255, 255, 0.32);
+}
+
+[data-theme='dark'] .cat-tile {
+  background: var(--color-surface-2);
+  border-color: var(--color-border-subtle);
+  border-radius: 18px;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+[data-theme='dark'] .cat-tile:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(var(--color-primary-rgb, 88, 163, 102), 0.4);
+  box-shadow: none;
+  transform: none;
+}
+
+[data-theme='dark'] .cat-tile__meta {
+  color: rgba(255, 255, 255, 0.5);
+}

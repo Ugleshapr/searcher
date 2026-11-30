@@ -39,9 +39,9 @@
 
 :root[data-theme="dark"] .pm-backdrop,
 [data-color-scheme="dark"] .pm-backdrop {
-  background: rgba(0, 0, 0, 0.82);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 /* --- Centered Modal Window --- */
@@ -71,10 +71,12 @@
 /* Dark Theme Window (Nothing OS 5.0 Obsidian) */
 :root[data-theme="dark"] .pm-window,
 [data-color-scheme="dark"] .pm-window {
-  background: #111113;
+  background: #111317;
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  border-top-color: rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.8);
 }
 
 /* --- Header Section --- */
@@ -90,8 +92,10 @@
 
 :root[data-theme="dark"] .pm-header,
 [data-color-scheme="dark"] .pm-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(17, 17, 19, 0.96);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: #111317;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .pm-header-top {
@@ -141,7 +145,10 @@
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
   user-select: none;
 }
 
@@ -201,7 +208,10 @@
   border: 1px solid #cbd5e1;
   background: #f8fafc;
   color: #334155;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
   user-select: none;
 }
 
@@ -238,7 +248,10 @@
   border: 1px solid transparent;
   color: #64748b;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
 .pm-btn-close:hover {
@@ -284,16 +297,18 @@
 
 :root[data-theme="dark"] .pm-search-input,
 [data-color-scheme="dark"] .pm-search-input {
-  background: rgba(0, 0, 0, 0.4);
+  background: #0f1115;
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 :root[data-theme="dark"] .pm-search-input:focus,
 [data-color-scheme="dark"] .pm-search-input:focus {
   border-color: #58a366;
-  background: rgba(0, 0, 0, 0.6);
-  box-shadow: 0 0 0 3px rgba(88, 163, 102, 0.25);
+  background: #0f1115;
+  box-shadow: none;
+  outline: 2px solid rgba(88, 163, 102, 0.35);
+  outline-offset: 1px;
 }
 
 .pm-search-clear {
@@ -325,7 +340,7 @@
 
 :root[data-theme="dark"] .pm-body,
 [data-color-scheme="dark"] .pm-body {
-  background: #111113;
+  background: #111317;
 }
 
 /* Scrollbar */
@@ -381,8 +396,9 @@
 
 :root[data-theme="dark"] .pm-group,
 [data-color-scheme="dark"] .pm-group {
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #16181c;
+  border-radius: 16px;
   box-shadow: none;
 }
 
@@ -403,7 +419,7 @@
 :root[data-theme="dark"] .pm-group-title,
 [data-color-scheme="dark"] .pm-group-title {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.04);
+  background: #1a1c20;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -450,7 +466,7 @@
 
 :root[data-theme="dark"] .pm-row:hover,
 [data-color-scheme="dark"] .pm-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 /* Parameter Key (Secondary neutral text) */
@@ -507,7 +523,9 @@
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
   opacity: 0;
   pointer-events: none;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 10050;
 }
 
