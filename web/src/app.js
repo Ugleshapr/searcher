@@ -1,7 +1,7 @@
 import { Normalizer } from './modules/core/Normalizer.js?v=V2.2.1';
 import { DataLoader } from './modules/core/DataLoader.js';
 import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.2.1';
-import { TableRenderer } from './modules/ui/TableRenderer.js';
+import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.2.6';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
 import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.2.2';
 import { AvailabilityService } from './addons/AvailabilityService.js';
@@ -481,12 +481,52 @@ class PriceListSearchApp {
       }
     };
 
-    // Клик по кнопке "i" открывает модальное окно характеристик
+    // Клик по кнопке "i": с краткими характеристиками — мини-подсказка
+    // (её показывает Bootstrap), без них — сразу полная карточка.
     tbody.addEventListener('click', e => {
       const btn = e.target.closest('.info-circle.feat-info');
       if (!btn) return;
       e.stopPropagation();
+
+      if (btn.classList.contains('has-feat-hint') && window.bootstrap?.Popover) {
+        // Одновременно должна быть открыта только одна мини-подсказка.
+        document.querySelectorAll('.feat-info.has-feat-hint').forEach(other => {
+          if (other === btn) return;
+          window.bootstrap.Popover.getInstance(other)?.hide();
+        });
+        return;
+      }
+
       openSpecsModal(btn);
+    });
+
+    // Двойной клик по "i" с подсказкой сразу открывает полную карточку.
+    tbody.addEventListener('dblclick', e => {
+      const btn = e.target.closest('.info-circle.feat-info.has-feat-hint');
+      if (!btn) return;
+      e.preventDefault();
+      this.dismissAllPopups();
+      openSpecsModal(btn);
+    });
+
+    // «Все характеристики» внутри мини-подсказки открывает полную карточку.
+    document.addEventListener('click', e => {
+      const more = e.target.closest('.feat-hint-more');
+      if (!more) return;
+
+      const hint = more.closest('.feat-hint');
+      const art = (hint?.dataset.article || '').trim();
+      if (!art) return;
+
+      e.preventDefault();
+      this.dismissAllPopups();
+
+      if (window.ProductModal && typeof window.ProductModal.open === 'function') {
+        window.ProductModal.open({
+          art,
+          name: (hint.dataset.name || '').trim(),
+        });
+      }
     });
 
     // В режиме ОПРЕШ двойной клик по артикулу копирует его,

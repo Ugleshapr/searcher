@@ -3,12 +3,18 @@ import { escapeHTML, pluralRu } from '../utils/helpers.js';
 export class TableRenderer {
   constructor(normalizer) {
     this.normalizer = normalizer;
+    // HTML мини-подсказок характеристик по уникальному id строки.
+    this._featHints = new Map();
+    this._hintSeq = 0;
   }
 
   render(results, page, pageSize, highlightTokens = [], totalCount = null) {
     const resultsBody = document.getElementById('resultsBody');
     const resultsCount = document.getElementById('resultsCount');
     const banner = document.getElementById('stateBanner');
+
+    this._featHints.clear();
+    this._hintSeq = 0;
 
     const total = results.length;
 
@@ -54,7 +60,12 @@ export class TableRenderer {
     const docsHtml = this._renderDocs(docs, item);
 
     const priceHtml = this._renderPrice(item);
-    const infoBtn = this._renderInfoBtn(item);
+
+    const hintId = String(++this._hintSeq);
+    const featHint = this._buildFeatHint(item);
+    if (featHint) this._featHints.set(hintId, featHint);
+
+    const infoBtn = this._renderInfoBtn(item, hintId);
 
     return `
       <tr data-sku="${escapeHTML(item['Артикул'] || '')}">
@@ -126,13 +137,66 @@ export class TableRenderer {
     `;
   }
 
-  _renderInfoBtn(item) {
+  _renderInfoBtn(item, hintId) {
     const artRaw = item['Артикул'] || '';
+    const hasFeat =
+      !!item.__featHtml && String(item['Характеристики'] || '').trim() !== '';
+
+    // Есть краткие характеристики — по клику показываем мини-подсказку.
+    if (hasFeat && hintId) {
+      return `
+        <button type="button"
+                class="info-circle feat-info has-feat-hint"
+                data-article="${escapeHTML(artRaw)}"
+                data-hint-id="${escapeHTML(hintId)}"
+                data-bs-toggle="popover"
+                title="Основные характеристики">i</button>
+      `;
+    }
+
+    // Кратких характеристик нет — клик открывает полную карточку.
     return `
       <button type="button"
               class="info-circle feat-info"
               data-article="${escapeHTML(artRaw)}"
-              title="Характеристики товара">i</button>
+              title="Все характеристики">i</button>
+    `;
+  }
+
+  _buildFeatHint(item) {
+    const raw = String(item['Характеристики'] || '').trim();
+    if (!raw) return '';
+
+    const rows = raw
+      .split(/\r?\n|;\s*/)
+      .map(line => line.trim())
+      .filter(Boolean)
+      .map(line => {
+        const eq = line.indexOf('=');
+        if (eq === -1) {
+          return `<div class="feat-hint-row feat-hint-row--single"><span class="feat-hint-key">${escapeHTML(line)}</span></div>`;
+        }
+        const key = line.slice(0, eq).trim();
+        const val = line.slice(eq + 1).trim();
+        if (!key || !val) {
+          return `<div class="feat-hint-row feat-hint-row--single"><span class="feat-hint-key">${escapeHTML(line)}</span></div>`;
+        }
+        return `<div class="feat-hint-row"><span class="feat-hint-key">${escapeHTML(key)}</span><span class="feat-hint-val">${escapeHTML(val)}</span></div>`;
+      });
+
+    if (!rows.length) return '';
+
+    const art = String(item['Артикул'] || '').trim();
+    const name = String(item['Наименование'] || '').trim();
+
+    return `
+      <div class="feat-hint" data-article="${escapeHTML(art)}" data-name="${escapeHTML(name)}">
+        <div class="feat-hint-list">${rows.join('')}</div>
+        <button type="button" class="feat-hint-more">
+          <span class="feat-hint-more-label">Все характеристики</span>
+          <span class="feat-hint-more-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
     `;
   }
 
@@ -230,16 +294,25 @@ export class TableRenderer {
       tt?.dispose();
     });
 
-    // Поповеры для характеристик (ТОЛЬКО кнопки .feat-info без .is-disabled)
-    document.querySelectorAll('.feat-info:not(.is-disabled)').forEach(el => {
+    // Мини-подсказки для кнопок с краткими характеристиками.
+    // Пустых поповеров на кнопках без характеристик быть не должно.
+    document.querySelectorAll('.feat-info.has-feat-hint').forEach(el => {
+      const hintId = String(el.dataset.hintId || '').trim();
+      const content = this._featHints.get(hintId);
+      if (!content) return;
+
       const pop = window.bootstrap.Popover.getInstance(el);
       if (pop) pop.dispose();
+
       new window.bootstrap.Popover(el, {
         html: true,
         sanitize: false,
         placement: 'top',
         trigger: 'click',
         container: 'body',
+        title: 'Основные характеристики',
+        content,
+        customClass: 'feat-hint-popover',
       });
     });
 
