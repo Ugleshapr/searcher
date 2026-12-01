@@ -488,13 +488,6 @@ class PriceListSearchApp {
       e.stopPropagation();
       openSpecsModal(btn);
     });
-
-    // Двойной клик по строке таблицы также открывает характеристики
-    tbody.addEventListener('dblclick', e => {
-      const row = e.target.closest('tr');
-      if (!row) return;
-      openSpecsModal(e.target);
-    });
   }
 
   _setupClearButton() {
