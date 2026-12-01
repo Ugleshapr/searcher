@@ -488,6 +488,35 @@ class PriceListSearchApp {
       e.stopPropagation();
       openSpecsModal(btn);
     });
+
+    // В режиме ОПРЕШ двойной клик по артикулу копирует его,
+    // как клик по наименованию.
+    tbody.addEventListener('dblclick', e => {
+      if (window.AppSettings?.opreshMode !== true) return;
+      if (window.CopyMode && window.CopyMode.isOn && window.CopyMode.isOn()) return;
+
+      const cell = e.target.closest('td');
+      if (!cell || cell.cellIndex !== 1) return;
+
+      const row = cell.closest('tr');
+      if (!row) return;
+
+      const article = (row.dataset.sku || cell.textContent || '').trim();
+      if (!article) return;
+
+      e.preventDefault();
+
+      navigator.clipboard
+        .writeText(article)
+        .then(() => {
+          const prev = cell.getAttribute('title') || '';
+          cell.setAttribute('title', 'Скопировано');
+          setTimeout(() => cell.setAttribute('title', prev), 800);
+        })
+        .catch(err => {
+          console.warn('Clipboard error:', err);
+        });
+    });
   }
 
   _setupClearButton() {
