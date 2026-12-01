@@ -10,7 +10,9 @@
 
   if (!window.App || !App.dataLoader) throw new Error('App.dataLoader недоступен');
   // грузим как "static" → сначала IndexedDB, иначе fetch + кладём в кеш
-  const rows = await App.dataLoader.loadCSV('keaz-old-products.csv', { cachePolicy: 'static' });
+  // Query string входит в ключ статического кеша IndexedDB —
+  // меняй его при замене CSV, иначе старый файл останется у клиентов.
+  const rows = await App.dataLoader.loadCSV('keaz-old-products.csv?v=2026-12-01', { cachePolicy: 'static' });
 
   const set = new Set();
   const map = new Map();

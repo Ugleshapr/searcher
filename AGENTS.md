@@ -126,6 +126,8 @@ Do **not** open `index.html` directly from `file://` — ES modules and the WASM
 
 The app caches `base.bin.br` in IndexedDB; `version.json` drives background updates. The CSP in `index.html` only allows `'self'`, `blob:`, `data:`, and `https://keaz.ru` for `connect-src`. Local assets carry explicit `?v=` query strings; the old inline cache-buster was removed because CSP blocked it.
 
+`web/keaz-old-products.csv` is loaded with `cachePolicy: 'static'` by `withdrawn.js`, so its URL query is part of the IndexedDB cache key. When replacing this CSV, bump the `?v=` in `withdrawn.js` and the `withdrawn.js?v=` script tag in `index.html`.
+
 `web/src/modules/utils/config.js` contains `__API_KEY_PLACEHOLDER__`; CI replaces it with `secrets.KEAZ_API_HASH`. Local tests of the availability API will fail unless you provide a real hash.
 
 ## Testing quirks
