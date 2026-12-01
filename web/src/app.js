@@ -32,6 +32,9 @@ class PriceListSearchApp {
     this._searchReqId = 0;
     this._workerReqId = 0;
     this._workerCallbacks = new Map();
+    this._loaderShowTimer = null;
+    this._loaderHideTimer = null;
+    this._loaderShownAt = 0;
 
     // Инициализируем Web Worker для Rust WASM поиска с cache-busting
     this.wasmWorker = new Worker(new URL(`../worker.js?v=${APP_VERSION || '2.0'}`, import.meta.url), { type: 'module' });
@@ -1038,15 +1041,46 @@ class PriceListSearchApp {
   _setGlobalLoader(isOn) {
     const el = document.getElementById('globalLoader');
     if (!el) return;
+
+    window.clearTimeout(this._loaderShowTimer);
+    window.clearTimeout(this._loaderHideTimer);
+
     if (isOn) {
-      el.style.display = 'flex';
-      el.classList.remove('is-hidden');
       el.setAttribute('aria-busy', 'true');
-    } else {
-      el.style.display = 'none';
-      el.classList.add('is-hidden');
-      el.setAttribute('aria-busy', 'false');
+
+      // Уже показан — не мигаем повторно.
+      if (el.classList.contains('is-visible')) return;
+
+      el.classList.remove('is-hidden');
+
+      // Короткие загрузки (из IndexedDB) не должны показывать лоадер.
+      this._loaderShowTimer = window.setTimeout(() => {
+        this._loaderShowTimer = null;
+        if (el.getAttribute('aria-busy') !== 'true') return;
+        el.hidden = false;
+        el.classList.add('is-visible');
+        this._loaderShownAt = Date.now();
+      }, 300);
+      return;
     }
+
+    el.setAttribute('aria-busy', 'false');
+
+    if (!el.classList.contains('is-visible')) {
+      // Загрузка закончилась раньше 300 мс — лоадер так и не показываем.
+      el.hidden = true;
+      el.classList.add('is-hidden');
+      return;
+    }
+
+    // Если лоадер уже успел появиться, держим его хотя бы 400 мс.
+    const elapsed = Date.now() - this._loaderShownAt;
+    const remaining = Math.max(0, 400 - elapsed);
+
+    this._loaderHideTimer = window.setTimeout(() => {
+      this._loaderHideTimer = null;
+      el.classList.remove('is-visible');
+    }, remaining);
   }
 
   showSearchSection() {

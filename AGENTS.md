@@ -130,6 +130,8 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 
 `web/keaz-old-products.csv` is loaded with `cachePolicy: 'static'` by `withdrawn.js`, so its URL query is part of the IndexedDB cache key. When replacing this CSV, bump the `?v=` in `withdrawn.js` and the `withdrawn.js?v=` script tag in `index.html`.
 
+`web/theme-init.js` runs in `<head>` before first paint, applies `plTheme`/`plAccentColor`, and prevents a light-theme flash for dark users. Keep its default accents (`#21808d` light, `#58a366` dark) in sync with `settings.js`. The global loader is hidden by default and `_setGlobalLoader` shows it only after 300 ms (minimum visible 400 ms), so cached starts do not flash.
+
 `web/src/modules/utils/config.js` contains `__API_KEY_PLACEHOLDER__`; CI replaces it with `secrets.KEAZ_API_HASH`. Local tests of the availability API will fail unless you provide a real hash.
 
 ## Testing quirks

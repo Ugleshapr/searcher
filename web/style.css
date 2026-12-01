@@ -1960,6 +1960,18 @@ body.rzd-mode .form-control:focus {
   background: rgba(var(--color-slate-900-rgb, 19, 52, 59), 0.35);
   backdrop-filter: blur(2px);
   z-index: 5000;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s ease;
+}
+
+.global-loader.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .global-loader__box {
@@ -2003,6 +2015,7 @@ body.rzd-mode .form-control:focus {
 }
 
 /* Скрытое состояние (на всякий случай) */
+.global-loader[hidden],
 .global-loader.is-hidden {
   display: none;
 }
@@ -2309,22 +2322,48 @@ body.rzd-mode .form-control:focus {
   background: rgba(var(--color-slate-500-rgb), 0.1);
 }
 
+/* Индикатор проверки сроков поставки: маленький временный элемент
+   в дропдауне цены, поэтому цветная анимация здесь допустима. */
 .price-menu-placeholder.is-loading::after {
   content: '';
   position: absolute;
   inset: 0;
+  width: 100%;
   border-radius: inherit;
-  background: rgba(148, 163, 184, 0.28);
-  animation: skeleton-pulse 1.6s ease-in-out infinite;
+  background-image: linear-gradient(
+    to right,
+    #1f6f1f 20%,
+    #c0152f 20%,
+    #c0152f 40%,
+    #856404 40%,
+    #856404 60%,
+    #1f6f1f 60%,
+    #1f6f1f 80%,
+    transparent 80%
+  );
+  background-size: 500% 100%;
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+  animation:
+    price-fill-start 1.5s linear forwards,
+    price-fill-loop 4.5s 1.5s linear infinite;
 }
 
-@keyframes skeleton-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
+@keyframes price-fill-start {
+  from {
+    background-position: 100% 0;
   }
-  50% {
-    opacity: 0.7;
+  to {
+    background-position: 75% 0;
+  }
+}
+
+@keyframes price-fill-loop {
+  from {
+    background-position: 75% 0;
+  }
+  to {
+    background-position: 0% 0;
   }
 }
 
@@ -3455,6 +3494,20 @@ html[data-color-scheme="dark"] .theme-icon--moon {
 [data-theme="dark"] .price-menu-placeholder:empty,
 [data-theme="dark"] .price-menu-placeholder.is-loading {
   background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .price-menu-placeholder.is-loading::after {
+  background-image: linear-gradient(
+    to right,
+    #58a366 20%,
+    #e52e2e 20%,
+    #e52e2e 40%,
+    #ffd027 40%,
+    #ffd027 60%,
+    #58a366 60%,
+    #58a366 80%,
+    transparent 80%
+  );
 }
 
 [data-theme="dark"] .price-menu-placeholder.is-success {
