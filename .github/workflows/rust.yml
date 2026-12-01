@@ -65,3 +65,6 @@ jobs:
 
       - name: Document filter tests
         run: python tests/test_doc_filter.py
+
+      - name: Enrichment matching tests
+        run: python tests/test_enrich_match.py

@@ -163,26 +163,58 @@ export class TableRenderer {
     `;
   }
 
+  _hintKeyBase(key) {
+    // Убираем вольтаж из названия параметра, чтобы свернуть
+    // одинаковые по смыслу строки (например, мощность при 380 и 400 В).
+    return String(key || '')
+      .toLowerCase()
+      .replace(
+        /\b(?:110|127|220|230|240|380|400|415|440|500|660|690|1000|1200|1250|6000|10000)\s*(?:ac|dc|в|v|кв)?\b/gi,
+        ''
+      )
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   _buildFeatHint(item) {
     const raw = String(item['Характеристики'] || '').trim();
     if (!raw) return '';
 
-    const rows = raw
-      .split(/\r?\n|;\s*/)
-      .map(line => line.trim())
-      .filter(Boolean)
-      .map(line => {
-        const eq = line.indexOf('=');
-        if (eq === -1) {
-          return `<div class="feat-hint-row feat-hint-row--single"><span class="feat-hint-key">${escapeHTML(line)}</span></div>`;
-        }
-        const key = line.slice(0, eq).trim();
-        const val = line.slice(eq + 1).trim();
-        if (!key || !val) {
-          return `<div class="feat-hint-row feat-hint-row--single"><span class="feat-hint-key">${escapeHTML(line)}</span></div>`;
-        }
-        return `<div class="feat-hint-row"><span class="feat-hint-key">${escapeHTML(key)}</span><span class="feat-hint-val">${escapeHTML(val)}</span></div>`;
-      });
+    const rows = [];
+    const seen = new Set();
+
+    for (const line of raw.split(/\r?\n|;\s*/)) {
+      const text = line.trim();
+      if (!text) continue;
+
+      const eq = text.lastIndexOf(' = ');
+      const splitAt = eq !== -1 ? eq : text.indexOf('=');
+      if (splitAt === -1) {
+        rows.push(
+          `<div class="feat-hint-row feat-hint-row--single"><span class="feat-hint-key">${escapeHTML(text)}</span></div>`
+        );
+        continue;
+      }
+
+      const key = text.slice(0, splitAt).trim();
+      const val = text.slice(splitAt + (eq !== -1 ? 3 : 1)).trim();
+      if (!key || !val) {
+        rows.push(
+          `<div class="feat-hint-row feat-hint-row--single"><span class="feat-hint-key">${escapeHTML(text)}</span></div>`
+        );
+        continue;
+      }
+
+      // Одинаковые значения в пределах одного параметра (380/400 В и т.п.)
+      // не дублируем.
+      const dedupKey = `${this._hintKeyBase(key)}|${val.toLowerCase()}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      rows.push(
+        `<div class="feat-hint-row"><span class="feat-hint-key">${escapeHTML(key)}</span><span class="feat-hint-val">${escapeHTML(val)}</span></div>`
+      );
+    }
 
     if (!rows.length) return '';
 

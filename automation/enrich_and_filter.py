@@ -10,7 +10,6 @@
 """
 
 import sys
-import re
 from pathlib import Path
 import pandas as pd
 
@@ -19,9 +18,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from doc_filter import load_config, normalize_doc_line
-
-def clean_val(s: str) -> str:
-    return str(s).strip().strip("'").strip('"') if pd.notna(s) else ""
+from enrich_match import build_matcher, clean_val
 
 # ─────────────────── 1. Нормализация ссылок ───────────────────
 def process_files(config: dict, input_file: Path, output_file: Path):
@@ -64,19 +61,10 @@ def process_params(config: dict, base_csv: Path, spec_file: Path, val_file: Path
     except TypeError:
         df_base = pd.read_csv(base_csv, sep=';', dtype=str, encoding='utf-8', engine='python', error_bad_lines=False)
 
-    kw_lower = [k.strip().lower() for k in keywords]
-    strict_lower = strict_word.strip().lower()
-    other_kw = [k for k in kw_lower if k != strict_lower]
-    strict_re = re.compile(rf"^\s*{re.escape(strict_word)}(?:\b|[^0-9A-Za-zА-Яа-яЁё])", re.IGNORECASE)
-
-    def row_matches(row: pd.Series) -> bool:
-        for val in row:
-            if pd.isna(val): continue
-            text = str(val).lower()
-            if strict_re.search(text): return True
-            for kw in other_kw:
-                if kw in text: return True
-        return False
+    # Строгий «Контактор» проверяем после clean_val: в products.csv
+    # значения обёрнуты в кавычки ('Контактор ...'), из-за чего старый
+    # ^\s*Контактор не срабатывал и контакторы терялись.
+    row_matches = build_matcher(strict_word, keywords)
 
     matched_base = df_base[df_base.apply(row_matches, axis=1)].copy()
     if matched_base.empty:
