@@ -19,7 +19,7 @@ tests/                # queries.json + comparison harnesses
 - `main` — production (Rust/WASM app from `web/`) at `/`.
 - `dev` — preview copy of `main` at `/dev/`.
 - `legacy/main`, `legacy/dev` — archived legacy JS app; not deployed.
-- `rust-wasm` — archived pre-promotion branch; kept temporarily for rollback.
+- `rust-wasm` — archived pre-promotion branch; kept temporarily for rollback. Its CI workflows are removed: never build data from this branch.
 
 `.github/workflows/deploy-pages.yml` publishes `main:web/` at the site root and `dev:web/` at `/dev`. The dev preview always receives the production database (`base.bin.br`, `version.json`, `products_spec*`) at deploy time. `/wasm/` is a temporary redirect to `/`.
 
@@ -35,7 +35,7 @@ If you change the Rust `#[wasm_bindgen]` API, the updated glue must land on `mai
 
 ## Scheduled build reliability
 
-`build-wasm-base.yml` has an internal `schedule: cron: "35 3 * * *"` (03:35 UTC = 06:35 MSK), but GitHub Actions scheduled workflows have been experiencing platform-wide multi-hour delivery delays. The workflow accepts `workflow_dispatch` and has a daily idempotency check + concurrency guard, so it is safe to trigger from an external scheduler. It lives on `main` and builds the database there.
+`build-wasm-base.yml` has an internal `schedule: cron: "35 3 * * *"` (03:35 UTC = 06:35 MSK), but GitHub Actions scheduled workflows have been experiencing platform-wide multi-hour delivery delays. The workflow accepts `workflow_dispatch` and has a daily idempotency check + concurrency guard, so it is safe to trigger from an external scheduler. It lives on `main` and builds the database there. A non-main dispatch fails with an explicit error.
 
 Use `automation/trigger_wasm_build.py` with a fine-grained PAT that has `Actions: write`:
 
@@ -44,7 +44,7 @@ export GITHUB_TOKEN=ghp_...
 python automation/trigger_wasm_build.py
 ```
 
-Schedule the script at 03:35 UTC (e.g. via cron-job.org, Cloudflare Workers Cron, or a server cron). The workflow itself will skip if a successful run already completed today. The script dispatches the workflow on `ref: main`.
+Schedule the script at 03:35 UTC (e.g. via cron-job.org, Cloudflare Workers Cron, or a server cron). The workflow itself will skip if a successful run already completed today. The script dispatches `build-wasm-base.yml` by file path on `ref: main`; an external scheduler must do the same.
 
 ## Build commands
 

@@ -18,6 +18,13 @@ jobs:
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:
+      - name: Verify workflow branch
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Build and Pack WASM Base must run on main, got ${GITHUB_REF}"
+            exit 1
+          fi
+
       - name: Check if a successful run already exists today
         id: check
         env:

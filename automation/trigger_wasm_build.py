@@ -20,7 +20,8 @@ import urllib.error
 import urllib.request
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "Ugleshapr/searcher")
-WORKFLOW_NAME = "Build and Pack WASM Base"
+WORKFLOW_FILE = "build-wasm-base.yml"
+TARGET_REF = "main"
 TOKEN = os.environ.get("GITHUB_TOKEN")
 
 
@@ -45,21 +46,16 @@ def api_request(url, method="GET", data=None):
         raise
 
 
-def get_workflow_id():
-    status, body = api_request(f"https://api.github.com/repos/{REPO}/actions/workflows")
-    data = json.loads(body)
-    for wf in data.get("workflows", []):
-        if wf["name"] == WORKFLOW_NAME:
-            return wf["id"]
-    raise RuntimeError(f"Workflow '{WORKFLOW_NAME}' not found in {REPO}")
-
-
 def dispatch():
-    wid = get_workflow_id()
-    url = f"https://api.github.com/repos/{REPO}/actions/workflows/{wid}/dispatches"
-    status, _ = api_request(url, method="POST", data={"ref": "main"})
+    # Dispatch by workflow file path, always on main. The workflow also
+    # rejects non-main refs, but the trigger must not rely on that.
+    url = (
+        f"https://api.github.com/repos/{REPO}/actions/workflows/"
+        f"{WORKFLOW_FILE}/dispatches"
+    )
+    status, _ = api_request(url, method="POST", data={"ref": TARGET_REF})
     if status in (204, 202):
-        print(f"OK: dispatched '{WORKFLOW_NAME}' on main for {REPO}")
+        print(f"OK: dispatched {WORKFLOW_FILE} on {TARGET_REF} for {REPO}")
     else:
         print(f"Unexpected status: {status}", file=sys.stderr)
         sys.exit(1)
