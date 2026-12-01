@@ -103,6 +103,21 @@ jobs:
           </html>
           HTML
 
+      # 8) app-version.json для принудительного обновления интерфейса
+      - name: Generate app-version.json
+        run: |
+          extract_version() {
+            grep -o 'data-app-version="[^"]*"' "$1" | head -1 | sed 's/.*="//; s/"$//'
+          }
+
+          APP_VER=$(extract_version workspace/index.html)
+          DEV_VER=$(extract_version workspace/dev/index.html)
+
+          printf '{"version":"%s"}\n' "$APP_VER" > workspace/app-version.json
+          printf '{"version":"%s"}\n' "$DEV_VER" > workspace/dev/app-version.json
+
+          echo "app-version root=$APP_VER dev=$DEV_VER"
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

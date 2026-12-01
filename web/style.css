@@ -3672,6 +3672,72 @@ html[data-color-scheme="dark"] .theme-icon--moon {
 }
 
 /* ===================================================================
+   App version update overlay
+   =================================================================== */
+
+.app-update-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 11, 14, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s ease;
+}
+
+.app-update-overlay.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.app-update-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  background: var(--color-surface, #16181c);
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  color: var(--color-text, #ffffff);
+  text-align: center;
+}
+
+.app-update-spinner {
+  width: 32px;
+  height: 32px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  border: 3px solid rgba(127, 127, 127, 0.25);
+  border-top-color: var(--color-primary, #58a366);
+  animation: appUpdateSpin 0.8s linear infinite;
+}
+
+.app-update-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.app-update-text {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary, rgba(255, 255, 255, 0.6));
+}
+
+@keyframes appUpdateSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===================================================================
    Motion preferences
    =================================================================== */
 

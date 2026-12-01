@@ -3,6 +3,7 @@ import { DataLoader } from './modules/core/DataLoader.js';
 import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.2.1';
 import { TableRenderer } from './modules/ui/TableRenderer.js';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
+import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.2.2';
 import { AvailabilityService } from './addons/AvailabilityService.js';
 import { debounce, pluralRu } from './modules/utils/helpers.js';
 import { DbLoader } from './modules/utils/db_loader.js';
@@ -67,6 +68,7 @@ class PriceListSearchApp {
           window.Accessories.resetIndex();
         }
       }
+      document.dispatchEvent(new CustomEvent('app:data-ready'));
     }
     const cb = this._workerCallbacks.get(id);
     if (cb) {
@@ -123,6 +125,10 @@ class PriceListSearchApp {
       } else {
         document.dispatchEvent(new CustomEvent('results:rendered'));
       }
+
+      // Сигнал для AppVersionGuard: база загружена, можно восстанавливать
+      // поисковый запрос/скролл после принудительного обновления.
+      document.dispatchEvent(new CustomEvent('app:ready'));
     } catch (e) {
       console.error('Инициализация базы не удалась:', e);
       this.showError(`Не удалось инициализировать базу данных\n${e.message}`);
@@ -1083,5 +1089,6 @@ document.addEventListener('DOMContentLoaded', () => {
   whatsNew.checkVersionChange();
   whatsNew.setupListeners();
   window.App.whatsNew = whatsNew; // сохраняем для доступа
+  initAppVersionGuard(APP_VERSION);
   if (typeof setupFilterAddon === 'function') setupFilterAddon();
 });

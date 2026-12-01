@@ -33,6 +33,8 @@ If you change the Rust `#[wasm_bindgen]` API, the updated glue must land on `mai
 - Tag releases as `vX.Y.Z` on `main` after the Pages deploy is green.
 - Bump the explicit `?v=` query strings in `web/index.html` when changing CSS/JS/release notes; the inline cache-buster is gone.
 
+`app-version.json` is generated at deploy time from `data-app-version` (root and `/dev`). `AppVersionGuard` polls it on visibility changes and once a day, then forces a reload with an overlay. The file is gitignored; do not commit it. Existing legacy tabs still need one manual reload because they do not contain this guard.
+
 ## Scheduled build reliability
 
 `build-wasm-base.yml` has an internal `schedule: cron: "35 3 * * *"` (03:35 UTC = 06:35 MSK), but GitHub Actions scheduled workflows have been experiencing platform-wide multi-hour delivery delays. The workflow accepts `workflow_dispatch` and has a daily idempotency check + concurrency guard, so it is safe to trigger from an external scheduler. It lives on `main` and builds the database there. A non-main dispatch fails with an explicit error.

@@ -11,3 +11,5 @@ tests/results_*.json
 base.csv
 
 assets_source/
+
+web/app-version.json
