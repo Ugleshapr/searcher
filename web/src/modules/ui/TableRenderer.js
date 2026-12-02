@@ -137,6 +137,10 @@ export class TableRenderer {
     `;
   }
 
+  getFeatHint(hintId) {
+    return this._featHints.get(String(hintId ?? '').trim()) || '';
+  }
+
   _renderInfoBtn(item, hintId) {
     const artRaw = item['Артикул'] || '';
     const hasFeat =
@@ -149,7 +153,6 @@ export class TableRenderer {
                 class="info-circle feat-info has-feat-hint"
                 data-article="${escapeHTML(artRaw)}"
                 data-hint-id="${escapeHTML(hintId)}"
-                data-bs-toggle="popover"
                 title="Основные характеристики">i</button>
       `;
     }
@@ -326,27 +329,8 @@ export class TableRenderer {
       tt?.dispose();
     });
 
-    // Мини-подсказки для кнопок с краткими характеристиками.
-    // Пустых поповеров на кнопках без характеристик быть не должно.
-    document.querySelectorAll('.feat-info.has-feat-hint').forEach(el => {
-      const hintId = String(el.dataset.hintId || '').trim();
-      const content = this._featHints.get(hintId);
-      if (!content) return;
-
-      const pop = window.bootstrap.Popover.getInstance(el);
-      if (pop) pop.dispose();
-
-      new window.bootstrap.Popover(el, {
-        html: true,
-        sanitize: false,
-        placement: 'top',
-        trigger: 'click',
-        container: 'body',
-        title: 'Основные характеристики',
-        content,
-        customClass: 'feat-hint-popover',
-      });
-    });
+    // Мини-подсказки создаются по клику в app.js (лениво), чтобы
+    // не держать до 200 Bootstrap Popover'ов на каждый рендер.
 
     // Тултипы для цен (теперь на .dropdown обертке)
     document
@@ -382,7 +366,11 @@ export class TableRenderer {
         if (!window.bootstrap?.Popover) return;
         document.querySelectorAll('.feat-info').forEach(el => {
           const inst = window.bootstrap.Popover.getInstance(el);
-          if (inst) inst.hide();
+          if (inst) {
+            try {
+              inst.dispose();
+            } catch (_) {}
+          }
         });
       };
 

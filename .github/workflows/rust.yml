@@ -68,3 +68,6 @@ jobs:
 
       - name: Enrichment matching tests
         run: python tests/test_enrich_match.py
+
+      - name: Hint preview tests
+        run: python tests/test_hint_preview.py

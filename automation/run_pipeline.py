@@ -44,7 +44,8 @@ def download_and_extract_keaz_import():
         "products.csv",
         "products_files.csv",
         "products_spec.csv",
-        "products_spec_values.csv"
+        "products_spec_values.csv",
+        "categories.csv"
     ]
     with zipfile.ZipFile(zip_path, "r") as z:
         for name in needed_files:
@@ -148,6 +149,23 @@ def run_process_specs():
 
     process_specs(base_csv, spec_csv, val_csv, out_dir)
 
+def run_hint_preview():
+    log("=== Шаг 5.1: Генерация превью характеристик (make_hint_preview.py) ===")
+    out_dir = ROOT_DIR / "web" / "src" / "addons"
+    cmd = [
+        sys.executable,
+        str(AUTOMATION_DIR / "make_hint_preview.py"),
+        str(ROOT_DIR / "base.csv"),
+        str(AUTOMATION_DIR / "products.csv"),
+        str(AUTOMATION_DIR / "categories.csv"),
+        str(AUTOMATION_DIR / "products_spec.csv"),
+        str(AUTOMATION_DIR / "products_spec_values.csv"),
+        str(out_dir),
+    ]
+    res = subprocess.run(cmd, cwd=str(ROOT_DIR))
+    if res.returncode != 0:
+        raise RuntimeError(f"make_hint_preview.py завершился с кодом ошибки {res.returncode}")
+
 def cleanup_heavy_intermediates():
     log("=== Шаг 6: Очистка тяжелых временных файлов ===")
     cleanup_files = [
@@ -156,6 +174,7 @@ def cleanup_heavy_intermediates():
         "products_files_filtered.csv",
         "products_spec.csv",
         "products.csv",
+        "categories.csv",
         "enriched.csv"
     ]
     for name in cleanup_files:
@@ -173,6 +192,7 @@ def main():
         run_make_base()
         run_search_packer()
         run_process_specs()
+        run_hint_preview()
     finally:
         cleanup_heavy_intermediates()
     log(f">>> ПАЙПЛАЙН УСПЕШНО ЗАВЕРШЕН ЗА {time.time() - total_t0:.1f} сек! <<<")

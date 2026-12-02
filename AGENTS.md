@@ -32,6 +32,7 @@ If you change the Rust `#[wasm_bindgen]` API, the updated glue must land on `mai
 - App version is `data-app-version` in `web/index.html`; user-facing notes are `web/src/addons/whatsnew/Release.md`.
 - Tag releases as `vX.Y.Z` on `main` after the Pages deploy is green.
 - Bump the explicit `?v=` query strings in `web/index.html` when changing CSS/JS/release notes; the inline cache-buster is gone.
+- Rollback: tags are immutable. Deploy an older tag (or revert the release commit on `main`) and let Pages + `AppVersionGuard` move open tabs back. `v2.2.7` is the pre-preview fallback; the preview artifact is additive and is simply ignored by older code.
 
 `app-version.json` is generated at deploy time from `data-app-version` (root and `/dev`). `AppVersionGuard` polls it on visibility changes and once a day, then forces a reload with an overlay. The file is gitignored; do not commit it. Existing legacy tabs still need one manual reload because they do not contain this guard.
 
@@ -86,7 +87,7 @@ Outputs:
 - `base.csv` (gitignored, ~20 MB)
 - `base.bin.br` and `web/base.bin.br` (tracked, ~1 MB)
 - `web/version.json`
-- `web/src/addons/products_spec*`
+- `web/src/addons/products_spec*`, including `products_spec_preview.json.gz` (compact hint preview, ~250 KB)
 
 `search-packer` expects `base.csv` with semicolon-separated columns:
 `Наименование;Артикул;Цена;Документы;Характеристики;Количество`.
@@ -140,6 +141,7 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 - **JS search tests:** `node --test tests/search.test.mjs` covers the normalizer and ranking regressions; the same command runs in `rust.yml`.
 - **Python doc filter tests:** `python3 tests/test_doc_filter.py` covers the unified document rules (`ПС`, instructions, certificates, English exclusion) and URL normalization.
 - **Python enrichment matching tests:** `python3 tests/test_enrich_match.py` covers quoted `products.csv` titles (contactors) and strict keyword matching.
+- **Python hint preview tests:** `python3 tests/test_hint_preview.py` covers value-in-name filtering, catalog/ETIM archetypes, and the no-poles/modular/RCD rules.
 - **JS comparison harness:** `tests/run_js.mjs` hard-codes absolute paths to a legacy checkout (`.../main/src` and `.../main/base.csv`). It is not self-contained and will not run against the current `web/` layout without edits.
 - `tests/results_*.json` are gitignored and produced by the harnesses.
 

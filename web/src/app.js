@@ -1,7 +1,7 @@
 import { Normalizer } from './modules/core/Normalizer.js?v=V2.2.1';
 import { DataLoader } from './modules/core/DataLoader.js';
 import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.2.1';
-import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.2.7';
+import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.3.0';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
 import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.2.2';
 import { AvailabilityService } from './addons/AvailabilityService.js';
@@ -12,6 +12,14 @@ import {
   PAGE_SIZE,
   APP_VERSION,
 } from './modules/utils/constants.js';
+
+const escapeHTML = s =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 class PriceListSearchApp {
   constructor() {
@@ -35,6 +43,8 @@ class PriceListSearchApp {
     this._loaderShowTimer = null;
     this._loaderHideTimer = null;
     this._loaderShownAt = 0;
+    this._activeHint = null;
+    this._activeHintBtn = null;
 
     // Инициализируем Web Worker для Rust WASM поиска с cache-busting
     this.wasmWorker = new Worker(new URL(`../worker.js?v=${APP_VERSION || '2.0'}`, import.meta.url), { type: 'module' });
@@ -236,6 +246,9 @@ class PriceListSearchApp {
   }
 
   dismissAllPopups() {
+    // 0. Ленивая подсказка характеристик (создаётся по клику)
+    this._hideFeatHint();
+
     // 1. Очищаем оторванные порталы dropdown (Документы, Аксессуары, Меню расчета цен)
     document.querySelectorAll('.dropdown-menu[data-portal="1"]').forEach(m => m.remove());
 
@@ -251,7 +264,11 @@ class PriceListSearchApp {
     if (window.bootstrap?.Popover) {
       document.querySelectorAll('[data-bs-toggle="popover"]').forEach(btn => {
         const inst = window.bootstrap.Popover.getInstance(btn);
-        if (inst) inst.hide();
+        if (inst) {
+          try {
+            inst.dispose();
+          } catch (_) {}
+        }
       });
     }
 
@@ -481,28 +498,42 @@ class PriceListSearchApp {
       }
     };
 
-    // Клик по кнопке "i": с краткими характеристиками — мини-подсказка
-    // (её показывает Bootstrap), без них — сразу полная карточка.
+    // Клик по «i»: сначала превью (оно уже отфильтровано по названию),
+    // затем сырые характеристики, иначе — полная карточка.
     tbody.addEventListener('click', e => {
       const btn = e.target.closest('.info-circle.feat-info');
       if (!btn) return;
       e.stopPropagation();
 
-      if (btn.classList.contains('has-feat-hint') && window.bootstrap?.Popover) {
-        // Одновременно должна быть открыта только одна мини-подсказка.
-        document.querySelectorAll('.feat-info.has-feat-hint').forEach(other => {
-          if (other === btn) return;
-          window.bootstrap.Popover.getInstance(other)?.hide();
-        });
+      if (
+        this._activeHintBtn === btn &&
+        this._activeHint &&
+        this._activeHint._isShown
+      ) {
+        this._hideFeatHint();
+        return;
+      }
+
+      const art = (btn.dataset.article || '').trim();
+      const previewRows = window.SpecPreview?.get(art);
+      if (previewRows && previewRows.length) {
+        this._showFeatHint(btn, this._renderPreviewHint(btn, previewRows));
+        return;
+      }
+
+      const hintId = btn.dataset.hintId;
+      const rawHtml = hintId ? this.tableRenderer.getFeatHint(hintId) : '';
+      if (rawHtml) {
+        this._showFeatHint(btn, rawHtml);
         return;
       }
 
       openSpecsModal(btn);
     });
 
-    // Двойной клик по "i" с подсказкой сразу открывает полную карточку.
+    // Двойной клик по «i» сразу открывает полную карточку.
     tbody.addEventListener('dblclick', e => {
-      const btn = e.target.closest('.info-circle.feat-info.has-feat-hint');
+      const btn = e.target.closest('.info-circle.feat-info');
       if (!btn) return;
       e.preventDefault();
       this.dismissAllPopups();
@@ -557,6 +588,66 @@ class PriceListSearchApp {
           console.warn('Clipboard error:', err);
         });
     });
+  }
+
+  _renderPreviewHint(btn, rows) {
+    const row = btn.closest('tr');
+    const art = (btn.dataset.article || row?.dataset.sku || '').trim();
+    let name = '';
+    if (row && row.children[0]) {
+      name = (
+        row.children[0].getAttribute('data-name') ||
+        row.children[0].textContent ||
+        ''
+      ).trim();
+    }
+
+    const rowsHtml = rows
+      .map(
+        ([title, value]) =>
+          `<div class="feat-hint-row"><span class="feat-hint-key">${escapeHTML(title)}</span><span class="feat-hint-val">${escapeHTML(value)}</span></div>`
+      )
+      .join('');
+
+    return `
+      <div class="feat-hint" data-article="${escapeHTML(art)}" data-name="${escapeHTML(name)}">
+        <div class="feat-hint-list">${rowsHtml}</div>
+        <button type="button" class="feat-hint-more">
+          <span class="feat-hint-more-label">Все характеристики</span>
+          <span class="feat-hint-more-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    `;
+  }
+
+  _showFeatHint(btn, html) {
+    if (!window.bootstrap?.Popover || !html) return;
+    this._hideFeatHint();
+
+    const pop = new window.bootstrap.Popover(btn, {
+      html: true,
+      sanitize: false,
+      placement: 'top',
+      trigger: 'manual',
+      container: 'body',
+      title: 'Основные характеристики',
+      content: html,
+      customClass: 'feat-hint-popover',
+    });
+
+    pop.show();
+    this._activeHint = pop;
+    this._activeHintBtn = btn;
+  }
+
+  _hideFeatHint() {
+    if (this._activeHint) {
+      try {
+        this._activeHint.dispose();
+      } catch (_) {}
+    }
+    this._activeHint = null;
+    this._activeHintBtn = null;
   }
 
   _setupClearButton() {
