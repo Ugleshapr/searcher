@@ -97,6 +97,8 @@
       interTransport: !!c.interTransport,
       doorType: c.doorType || 'solid',
       mountingType: MOUNTING_TYPES.includes(c.mountingType) ? c.mountingType : 'mp_2mm',
+      sectioningForm: ['1', '2a', '2b', '3a', '3b', '4a', '4b'].includes(c.sectioningForm) ? c.sectioningForm : '3a',
+      sectioningService: c.sectioningService === 'both' ? 'both' : 'front',
       compType: c.compType === 'blind' ? 'blind' : 'perf',
       acb: !!c.acb,
       acbHeight: Number(c.acbHeight) === 450 ? 450 : 600,
@@ -248,6 +250,14 @@
     }
     if (c.h === 1600 && c.w === 1200 && c.d === 500) {
       warnings.push('Для 1600×1200×500 в каталоге неполный набор комплектующих.');
+    }
+    if (c.sectioningForm === '4a') {
+      warnings.push('4a: автоматический BOM не рассчитывается. Проверьте ограждения сборной шины, разделительные стойки, боковые и задние ограждения по каталогу.');
+    } else if (c.sectioningForm === '4b') {
+      warnings.push('4b: автоматический BOM не рассчитывается. Дополнительно проверьте клеммные отсеки, задние ограждения шинного отсека и ограждения ACB по каталогу.');
+    }
+    if (c.sectioningService === 'both') {
+      warnings.push('Двустороннее обслуживание всего шкафа: нужна вторая секция/кабельный шкаф; проверьте ограждения ACB 2-ст. и секционирование вручную.');
     }
     return { errors: errors, warnings: warnings, meta: {
       effectiveWidth: effectiveWidth,

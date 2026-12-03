@@ -62,6 +62,14 @@ test('нет дублей названий', () => {
   }
 });
 
+test('prices.json заполнен для всех артикулов и является числами', () => {
+  const prices = require('../web/OptiBoxM/prices.json');
+  assert.equal(Object.keys(prices).length, Object.keys(db.catalog).length);
+  for (const [art, price] of Object.entries(prices)) {
+    assert.ok(Number.isFinite(Number(price)), art + ': цена не число');
+  }
+});
+
 test('перфорированные лицевые панели заполнены для всех ширин и высот', () => {
   assert.deepEqual(Object.keys(db.external_front_panels_perf).sort(), ['1000', '1200', '400', '600', '800']);
   for (const [w, heights] of Object.entries(db.external_front_panels_perf)) {

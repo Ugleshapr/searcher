@@ -1,4 +1,5 @@
 let DB = null;
+let PRICES = null;
 
 async function init() {
   if (!DB) {
@@ -47,12 +48,25 @@ async function init() {
   updateCableCompartmentOptions();
   updateServiceCableOptions();
   updateLineupVisibility();
-  lineupCabinets = [captureCabinetConfig()];
-  activeCabinetIndex = 0;
-  syncLineupPositions();
-  syncFormPosition();
   initAccordions();
-  render();
+  const savedLineup = loadLineup();
+  if (savedLineup) {
+    lineupCabinets = savedLineup.cabinets;
+    activeCabinetIndex = savedLineup.active;
+    specScope = savedLineup.scope;
+    lineupReady = true;
+    syncLineupPositions();
+    syncFormPosition();
+    applyCabinet(lineupCabinets[activeCabinetIndex]);
+  } else {
+    lineupCabinets = [captureCabinetConfig()];
+    activeCabinetIndex = 0;
+    specScope = 'per-cabinet';
+    lineupReady = true;
+    syncLineupPositions();
+    syncFormPosition();
+    render();
+  }
 }
 
 function updateServiceCableOptions() {
@@ -177,6 +191,9 @@ let activeCabinetIndex = 0;
 let nextCabinetId = 1;
 let lineupDragIndex = null;
 let applyingCabinet = false;
+let specScope = 'per-cabinet';
+let lineupReady = false;
+const LINEUP_KEY = 'plOptiboxLineup';
 
 function applyModeUI(mode) {
   currentMode = mode;
@@ -205,6 +222,10 @@ function applyModeUI(mode) {
 
 function setMode(mode) {
   if (currentMode === mode) return;
+  if (mode === 'basic' && lineupCabinets.length > 1) {
+    flashLineupHint('Для сборки из нескольких шкафов используется продвинутый режим.');
+    return;
+  }
   applyModeUI(mode);
   updateProOptionsAvailability();
   render();
@@ -228,6 +249,12 @@ function updateLineupVisibility() {
   if (lineupEl) {
     lineupEl.disabled = true;
     lineupEl.title = 'Положение определяется порядком в сборке';
+  }
+  const basicBtn = document.getElementById('btn-mode-basic');
+  if (basicBtn) {
+    const blocked = lineupCabinets.length > 1;
+    basicBtn.disabled = blocked;
+    basicBtn.title = blocked ? 'Для сборки из нескольких шкафов используется продвинутый режим' : '';
   }
   if (sub) {
     if (isPro) sub.style.display = lineup === 'single' ? 'none' : 'block';
@@ -1343,6 +1370,8 @@ function getConfig() {
     interTransport: checked('chk-inter-transport'),
     doorType: val('sel-door-type') || 'solid',
     mountingType: val('sel-mounting-type') || 'mp_2mm',
+    sectioningForm: val('sel-sectioning-form') || '3a',
+    sectioningService: val('sel-sectioning-service') || 'front',
     compType: val('sel-comp-type') || 'perf',
     acb: checked('chk-acb'),
     acbHeight: parseInt(val('sel-acb-height')) || 600,
@@ -1386,17 +1415,38 @@ function render() {
   const config = getConfig();
   const result = window.OptiboxBom.buildBom(config, DB);
   const specLabel = document.getElementById('spec-cabinet-label');
-  if (specLabel) {
-    specLabel.innerText = lineupCabinets.length > 1
-      ? `Шкаф #${activeCabinetIndex + 1} · ${positionLabel(lineupCabinets[activeCabinetIndex]?.lineup)}`
-      : '';
+  const scope = lineupCabinets.length > 1 ? (specScope || 'per-cabinet') : 'active';
+  specScope = scope;
+  const scopeSelect = document.getElementById('sel-spec-scope');
+  if (scopeSelect) scopeSelect.value = scope;
+
+  if (scope === 'merged') {
+    const merged = buildMergedBom();
+    currentSections = merged.sections;
+    if (specLabel) specLabel.innerText = 'Вся сборка · сводная';
+    renderConfigAlert(merged);
+    renderSpecTable(merged);
+  } else if (scope === 'per-cabinet') {
+    const merged = buildMergedBom();
+    currentSections = merged.sections;
+    if (specLabel) specLabel.innerText = 'Вся сборка · по шкафам';
+    renderConfigAlert(merged);
+    renderPerCabinetSpecs();
+  } else {
+    currentSections = result.sections;
+    if (specLabel) {
+      specLabel.innerText = lineupCabinets.length > 1
+        ? `Шкаф #${activeCabinetIndex + 1} · ${positionLabel(lineupCabinets[activeCabinetIndex]?.lineup)}`
+        : '';
+    }
+    renderConfigAlert(result);
+    renderSpecTable(result);
   }
-  currentSections = result.sections;
-  renderConfigAlert(result);
-  renderSpecTable(result);
+
   renderCabinetPreview(config, result);
   updateStatusBar(config, result);
   renderLineup();
+  if (!applyingCabinet && lineupReady) saveLineup();
 }
 
 function renderConfigAlert(result) {
@@ -1430,7 +1480,9 @@ function renderSpecTable(result) {
   const tbody = document.getElementById('spec-table-body');
   const tableWrap = document.getElementById('spec-table-wrap');
   const emptyEl = document.getElementById('spec-empty');
+  const lineupSpecs = document.getElementById('lineup-specs');
   if (!tbody) return;
+  if (lineupSpecs) lineupSpecs.style.display = 'none';
   tbody.innerHTML = '';
 
   const groups = [
@@ -1633,6 +1685,14 @@ function renderLineup() {
   const strip = document.getElementById('lineup-strip');
   const count = document.getElementById('lineup-count');
   if (!strip) return;
+  const multi = lineupCabinets.length > 1;
+  const scopeWrap = document.querySelector('.lineup-scope');
+  const scopeSelect = document.getElementById('sel-spec-scope');
+  if (scopeWrap) scopeWrap.style.display = multi ? 'inline-flex' : 'none';
+  if (scopeSelect) {
+    if (!multi) specScope = 'active';
+    scopeSelect.value = specScope || 'per-cabinet';
+  }
   if (count) {
     const n = lineupCabinets.length;
     const word = n % 10 === 1 && n % 100 !== 11 ? 'шкаф' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'шкафа' : 'шкафов');
@@ -1675,6 +1735,23 @@ function activateCabinet(index) {
 }
 
 function addCabinet() {
+  if (lineupCabinets.length >= 5) {
+    flashLineupHint('Максимум 5 шкафов в одной сборке.');
+    return;
+  }
+  if (currentMode === 'basic') {
+    flashLineupHint('Для сборки включён продвинутый режим.');
+    const basicMount = document.getElementById('sel-basic-mounting')?.value || 'mp';
+    setMode('pro');
+    const h = parseInt(document.getElementById('sel-h')?.value) || 2000;
+    const w = parseInt(document.getElementById('sel-w')?.value) || 800;
+    const hasMp2 = w !== 300 && DB?.mounting_plates?.[`${h}x${w}`];
+    const proMount = (basicMount === 'mp' || basicMount === 'rails') ? (hasMp2 ? 'mp_2mm' : 'none') : 'none';
+    const selMount = document.getElementById('sel-mounting-type');
+    if (selMount) selMount.value = proMount;
+    onMountingTypeChange();
+    saveActiveCabinet();
+  }
   saveActiveCabinet();
   const base = lineupCabinets[activeCabinetIndex] || captureCabinetConfig();
   const clone = JSON.parse(JSON.stringify(base));
@@ -1682,6 +1759,7 @@ function addCabinet() {
   clone.name = 'Шкаф ' + (lineupCabinets.length + 1);
   lineupCabinets.push(clone);
   activeCabinetIndex = lineupCabinets.length - 1;
+  specScope = 'per-cabinet';
   syncLineupPositions();
   applyCabinet(clone);
 }
@@ -1759,6 +1837,8 @@ function applyCabinet(cabinet) {
     setValue('sel-lineup', cabinet.lineup || 'single');
     setValue('sel-door-type', cabinet.doorType || 'solid');
     setValue('sel-mounting-type', cabinet.mountingType || 'mp_2mm');
+    setValue('sel-sectioning-form', cabinet.sectioningForm || '3a');
+    setValue('sel-sectioning-service', cabinet.sectioningService || 'front');
     setValue('sel-comp-type', cabinet.compType || 'perf');
     setChecked('chk-acb', cabinet.acb);
     setValue('sel-acb-height', cabinet.acbHeight || 600);
@@ -1812,4 +1892,226 @@ function applyCabinet(cabinet) {
   render();
 }
 
-window.onload = init;
+
+function onSpecScopeChange() {
+  const sel = document.getElementById('sel-spec-scope');
+  specScope = sel?.value || 'per-cabinet';
+  render();
+}
+
+function buildMergedBom() {
+  const sections = { base: [], mounting: [], plinth: [], accessories: [] };
+  const warnings = new Set();
+  const errors = new Set();
+  lineupCabinets.forEach(cabinet => {
+    const result = window.OptiboxBom.buildBom(cabinet, DB);
+    ['base', 'mounting', 'plinth', 'accessories'].forEach(section => {
+      mergeBomItems(sections[section], result.sections[section]);
+    });
+    (result.warnings || []).forEach(text => warnings.add(text));
+    (result.errors || []).forEach(text => errors.add(text));
+  });
+  return {
+    sections: sections,
+    warnings: Array.from(warnings),
+    errors: Array.from(errors),
+    meta: {}
+  };
+}
+
+function mergeBomItems(target, items) {
+  const map = new Map();
+  for (const item of target) {
+    map.set(item.art + '\u0000' + item.name, { art: item.art, name: item.name, qty: 0 });
+  }
+  for (const item of items) {
+    const key = item.art + '\u0000' + item.name;
+    if (!map.has(key)) map.set(key, { art: item.art, name: item.name, qty: 0 });
+    map.get(key).qty += item.qty;
+  }
+  target.length = 0;
+  target.push(...map.values());
+}
+
+function renderPerCabinetSpecs(result) {
+  const container = document.getElementById('lineup-specs');
+  const tableWrap = document.getElementById('spec-table-wrap');
+  const emptyEl = document.getElementById('spec-empty');
+  if (!container) return;
+  if (tableWrap) tableWrap.style.display = 'none';
+  if (emptyEl) emptyEl.style.display = 'none';
+  container.style.display = 'block';
+
+  const groups = [
+    { id: 'base', title: 'Каркас', cls: 'block-base' },
+    { id: 'mounting', title: 'Панели и платы', cls: 'block-mounting' },
+    { id: 'plinth', title: 'Цоколь', cls: 'block-plinth' },
+    { id: 'accessories', title: 'Аксессуары', cls: 'block-accessories' }
+  ];
+
+  let total = 0;
+  let html = '';
+  lineupCabinets.forEach((cabinet, index) => {
+    const current = window.OptiboxBom.buildBom(cabinet, DB);
+    let count = 0;
+    let rows = '';
+    groups.forEach(group => {
+      const items = current.sections[group.id] || [];
+      if (!items.length) return;
+      rows += `<tr class="cabinet-spec__group"><td colspan="3">${group.title}</td></tr>`;
+      items.forEach(item => {
+        count++;
+        total++;
+        rows += `<tr class="${group.cls}"><td>${escapeHtml(item.name)}</td><td><span class="art-badge">${escapeHtml(item.art)}</span></td><td class="qty-col">${item.qty}</td></tr>`;
+      });
+    });
+    if (!count) rows = '<tr><td colspan="3">Нет позиций</td></tr>';
+    html += `
+      <div class="cabinet-spec">
+        <div class="cabinet-spec__head">
+          <span>Шкаф #${index + 1} · ${positionLabel(cabinet.lineup)}</span>
+          <span class="cabinet-spec__meta">${cabinet.h}×${cabinet.w}×${cabinet.d} мм · ${cabinet.mode === 'pro' ? 'продвинутый' : 'базовый'}</span>
+        </div>
+        <table><tbody>${rows}</tbody></table>
+        <div class="cabinet-spec__total">Позиций: ${count}</div>
+      </div>`;
+  });
+  container.innerHTML = html;
+  const countEl = document.getElementById('items-count');
+  if (countEl) countEl.innerText = `Позиций: ${total}`;
+}
+
+function saveLineup() {
+  if (!lineupReady || !lineupCabinets.length) return;
+  try {
+    localStorage.setItem(LINEUP_KEY, JSON.stringify({
+      version: 1,
+      active: activeCabinetIndex,
+      scope: specScope,
+      cabinets: lineupCabinets
+    }));
+  } catch (e) {}
+}
+
+function loadLineup() {
+  try {
+    const raw = localStorage.getItem(LINEUP_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (!saved || !Array.isArray(saved.cabinets) || !saved.cabinets.length || saved.cabinets.length > 5) return null;
+    const cabinets = saved.cabinets.filter(c => c && c.h && c.w && c.d);
+    if (!cabinets.length) return null;
+    cabinets.forEach((cabinet, index) => {
+      cabinet.id = cabinet.id || ('cab-' + (nextCabinetId++));
+      cabinet.name = 'Шкаф ' + (index + 1);
+      cabinet.tiers = Array.isArray(cabinet.tiers) ? cabinet.tiers : [];
+    });
+    if (cabinets.length > 1) cabinets.forEach(convertBasicToPro);
+    const active = Math.min(Math.max(Number(saved.active) || 0, 0), cabinets.length - 1);
+    const scope = ['per-cabinet', 'merged', 'active'].includes(saved.scope) ? saved.scope : 'per-cabinet';
+    return { cabinets, active, scope };
+  } catch (e) {
+    return null;
+  }
+}
+
+function convertBasicToPro(cabinet) {
+  if (!cabinet || cabinet.mode !== 'basic') return cabinet;
+  const hasMp2 = cabinet.w !== 300 && DB?.mounting_plates?.[`${cabinet.h}x${cabinet.w}`];
+  cabinet.mode = 'pro';
+  cabinet.mountingType = (cabinet.basicMounting === 'mp' || cabinet.basicMounting === 'rails')
+    ? (hasMp2 ? 'mp_2mm' : 'none')
+    : 'none';
+  return cabinet;
+}
+
+function flashLineupHint(text) {
+  const el = document.querySelector('.lineup-bar__hint');
+  if (!el) return;
+  const previous = el.dataset.previous || el.textContent;
+  el.dataset.previous = previous;
+  el.textContent = text;
+  clearTimeout(window.__lineupHintTimer);
+  window.__lineupHintTimer = setTimeout(() => {
+    el.textContent = previous;
+  }, 3500);
+}
+
+async function loadPrices() {
+  if (PRICES) return PRICES;
+  const res = await fetch('./prices.json', { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  PRICES = await res.json();
+  return PRICES;
+}
+
+function buildExportSheets(prices) {
+  const groups = [
+    ['base', 'Каркас'],
+    ['mounting', 'Панели и платы'],
+    ['plinth', 'Цоколь'],
+    ['accessories', 'Аксессуары']
+  ];
+  const summary = new Map();
+  const cabinetSheets = [];
+  let totalSum = 0;
+
+  lineupCabinets.forEach((cabinet, index) => {
+    const result = window.OptiboxBom.buildBom(cabinet, DB);
+    const rows = [['Группа', 'Наименование', 'Артикул', 'Кол-во', 'Цена', 'Сумма']];
+    let cabinetSum = 0;
+    groups.forEach(([section, title]) => {
+      (result.sections[section] || []).forEach(item => {
+        const price = Number(prices?.[item.art]) || 0;
+        const sum = price * item.qty;
+        rows.push([title, item.name, item.art, item.qty, price, sum]);
+        cabinetSum += sum;
+        const key = item.art + '\u0000' + item.name;
+        if (!summary.has(key)) {
+          summary.set(key, { group: title, name: item.name, art: item.art, qty: 0, price });
+        }
+        summary.get(key).qty += item.qty;
+      });
+    });
+    rows.push(['', '', '', '', 'Итого', cabinetSum]);
+    cabinetSheets.push({ name: `Шкаф ${index + 1}`, rows });
+    totalSum += cabinetSum;
+  });
+
+  const summaryRows = [['Шкаф', 'Группа', 'Наименование', 'Артикул', 'Кол-во', 'Цена', 'Сумма']];
+  for (const item of summary.values()) {
+    summaryRows.push(['Сборка', item.group, item.name, item.art, item.qty, item.price, item.price * item.qty]);
+  }
+  summaryRows.push(['', '', '', '', '', 'Итого', totalSum]);
+  return [{ name: 'Сводная', rows: summaryRows }, ...cabinetSheets];
+}
+
+async function exportLineupXlsx() {
+  if (!window.OptiboxExport) {
+    alert('Модуль экспорта не загружен.');
+    return;
+  }
+  let prices;
+  try {
+    prices = await loadPrices();
+  } catch (e) {
+    alert('Не удалось загрузить цены для XLSX.');
+    return;
+  }
+  const bytes = window.OptiboxExport.createXlsx(buildExportSheets(prices));
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `optibox-spec-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}

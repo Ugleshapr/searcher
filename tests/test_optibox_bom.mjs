@@ -381,6 +381,15 @@ test('все каркасы собираются без отсутствующи
   }
 });
 
+test('4a/4b и двустороннее обслуживание дают предупреждения', () => {
+  const form4b = validateConfig(cfg({ mode: 'pro', sectioningForm: '4b' }), db);
+  assert.ok(form4b.warnings.some(text => text.includes('4b')));
+  const both = validateConfig(cfg({ mode: 'pro', sectioningService: 'both' }), db);
+  assert.ok(both.warnings.some(text => text.includes('Двустороннее обслуживание')));
+  const standard = validateConfig(cfg({ mode: 'pro', sectioningForm: '3a', sectioningService: 'front' }), db);
+  assert.ok(!standard.warnings.some(text => text.includes('Форма секционирования')));
+});
+
 test('все артикулы BOM существуют в каталоге данных', () => {
   const result = buildBom(cfg({
     mode: 'pro',

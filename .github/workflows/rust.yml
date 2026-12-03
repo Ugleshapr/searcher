@@ -53,7 +53,10 @@ jobs:
         run: node --test tests/search.test.mjs
 
       - name: OptiBox BOM and data tests
-        run: node --test tests/test_optibox_bom.mjs tests/test_optibox_data.mjs
+        run: node --test tests/test_optibox_bom.mjs tests/test_optibox_data.mjs tests/test_optibox_export.mjs
+
+      - name: OptiBox prices check
+        run: node automation/optibox/extract_prices.mjs --check
 
   python-test:
     runs-on: ubuntu-latest

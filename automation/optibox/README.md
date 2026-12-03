@@ -32,7 +32,15 @@ python3 automation/optibox/build_data.py --write
 - Ячейки количеств в «Автоподборе» статичны (например, 1 при нескольких дверях),
   поэтому правила количества живут в `web/OptiBoxM/bom.js`, а не в XLSX.
 
-## Следующий шаг
+## Цены
 
-Добавить `--prices base.csv`, когда дойдём до цен. Сейчас `base.csv` gitignored и в CI
-недоступен, поэтому цены не входят в `data.json`.
+Цены берутся не из `base.csv` (это устаревший легаси-файл), а из актуального
+`web/base.bin.br` через Rust/WASM:
+
+```bash
+node automation/optibox/extract_prices.mjs --check
+node automation/optibox/extract_prices.mjs --write
+```
+
+Скрипт инициализирует `web/pkg/search_core.js` из `base.bin.br`, достаёт `price`
+для всех артикулов OptiBox и пишет `web/OptiBoxM/prices.json`.
