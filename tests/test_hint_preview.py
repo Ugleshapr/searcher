@@ -98,7 +98,18 @@ class HintPreviewTest(unittest.TestCase):
             rows,
             [
                 ("Icu 400 В, кА", "85"),
-                ("Icu 690 В, кА", "30"),
+                ("Ics, % Icu", "100"),
+            ],
+        )
+
+    def test_breaker_keeps_icu400_when_name_has_100a(self):
+        # «100A» в названии — это номинальный ток, а не Icu 400 = 100 кА.
+        values = {"539": "100", "536": "20", "192": "100"}
+        rows = hp.build_rows("breaker", "OptiMat T125H M 100A 3P", values)
+        self.assertEqual(
+            rows,
+            [
+                ("Icu 400 В, кА", "100"),
                 ("Ics, % Icu", "100"),
             ],
         )

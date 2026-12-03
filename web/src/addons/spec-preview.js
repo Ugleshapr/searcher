@@ -65,12 +65,16 @@
     return 'unknown';
   }
 
+  function appVersion() {
+    return document.documentElement.getAttribute('data-app-version') || '0';
+  }
+
   async function load() {
     if (_cache) return _cache;
     if (_loading) return _loading;
 
     _loading = (async () => {
-      const version = await baseVersion();
+      const version = `${appVersion()}:${await baseVersion()}`;
       const key = 'spec_preview';
       const cached = await idbGet(key);
       if (cached && cached.version === version && cached.data?.items) {

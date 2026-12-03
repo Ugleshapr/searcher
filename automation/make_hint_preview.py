@@ -301,10 +301,10 @@ def concept_value(values, concept):
     return None
 
 
-def add_row(rows, title, value, name):
+def add_row(rows, title, value, name, check_name=False):
     if not value:
         return
-    if value_in_name(value, name):
+    if check_name and value_in_name(value, name):
         return
     for t, v in rows:
         if t == title and v == value:
@@ -318,7 +318,6 @@ def build_rows(arch, name, values):
 
     # Легаси-набор для основных групп: берём коды из истории, а не общий порядок.
     if arch in LEGACY_CODES:
-        legacy = LEGACY_CODES[arch]
         if arch == "contactor":
             p1 = fmt(values.get("272"))
             p2 = fmt(values.get("1131"))
@@ -336,28 +335,27 @@ def build_rows(arch, name, values):
         if arch == "breaker":
             i400 = fmt(values.get("539")) or fmt(values.get("27")) or fmt(values.get("182"))
             i690 = fmt(values.get("536"))
-            if i400 and i690 and i400 == i690:
-                add_row(rows, "Icu 400/690 В, кА", i400, name)
-            else:
+            # Для АВ показываем 400 В; 690 В — только если 400 нет.
+            if i400:
                 add_row(rows, "Icu 400 В, кА", i400, name)
+            elif i690:
                 add_row(rows, "Icu 690 В, кА", i690, name)
             add_row(rows, "Ics, % Icu", fmt(values.get("192")), name)
             add_row(rows, "Icu DC, кА", fmt(values.get("184")) or fmt(values.get("287")), name)
             return rows[:4]
         if arch == "starter":
-            add_row(rows, "Диапазон теплового расцепителя, А", fmt(values.get("119")), name)
+            add_row(rows, "Диапазон теплового расцепителя, А", fmt(values.get("119")), name, check_name=True)
             add_row(rows, "Мощность P AC3, кВт", fmt(values.get("272")), name)
             add_row(rows, "Габариты, мм", concept_value(values, "dims"), name)
             add_row(rows, "IP", fmt(values.get("51")), name)
             return rows[:4]
         if arch == "motor_protection":
-            add_row(rows, "Диапазон теплового расцепителя, А", fmt(values.get("119")), name)
+            add_row(rows, "Диапазон теплового расцепителя, А", fmt(values.get("119")), name, check_name=True)
             i400 = fmt(values.get("539")) or fmt(values.get("27"))
             i690 = fmt(values.get("536"))
-            if i400 and i690 and i400 == i690:
-                add_row(rows, "Icu 400/690 В, кА", i400, name)
-            else:
+            if i400:
                 add_row(rows, "Icu 400 В, кА", i400, name)
+            elif i690:
                 add_row(rows, "Icu 690 В, кА", i690, name)
             add_row(rows, "Мощность P AC3, кВт", fmt(values.get("1132")) or fmt(values.get("1131")) or fmt(values.get("272")), name)
             return rows[:4]
@@ -375,7 +373,16 @@ def build_rows(arch, name, values):
         if not value:
             continue
         title = CONCEPTS[concept][0]
-        add_row(rows, title, value, name)
+        # Отсекаем по названию только те параметры, которые действительно
+        # дублируются в модели (ток, катушка, тип сенсора). Icu/Ics не трогаем:
+        # значение 100 кА легко совпадает с «100A» в названии.
+        add_row(
+            rows,
+            title,
+            value,
+            name,
+            check_name=concept in {"in", "coil", "sensor_type", "out_current", "trip"},
+        )
         if len(rows) >= 4:
             break
     return rows
