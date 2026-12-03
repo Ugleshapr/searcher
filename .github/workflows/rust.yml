@@ -52,6 +52,9 @@ jobs:
       - name: JS search regression tests
         run: node --test tests/search.test.mjs
 
+      - name: OptiBox BOM and data tests
+        run: node --test tests/test_optibox_bom.mjs tests/test_optibox_data.mjs
+
   python-test:
     runs-on: ubuntu-latest
     steps:
@@ -71,3 +74,6 @@ jobs:
 
       - name: Hint preview tests
         run: python tests/test_hint_preview.py
+
+      - name: OptiBox data check
+        run: python3 automation/optibox/build_data.py --check

@@ -159,7 +159,19 @@
         </div>
       </div>
       <div class="form-group" style="margin-top: 0.85rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
-        <label class="checkbox-item">
+        <div id="wrap-lineup" style="display: none;">
+          <label>Положение в линейке</label>
+          <select id="sel-lineup" onchange="onLineupChange()">
+            <option value="single">Одиночный шкаф</option>
+            <option value="left">Левый в линейке</option>
+            <option value="middle">Средний в линейке</option>
+            <option value="right">Правый в линейке</option>
+          </select>
+          <div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 0.25rem;">
+            <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Боковины и связки считаются по открытым сторонам и стыкам.
+          </div>
+        </div>
+        <label class="checkbox-item" id="lbl-sides">
           <input type="checkbox" id="chk-sides" checked onchange="onSidesChange()">
           <span>Крайний шкаф (боковые панели)</span>
         </label>
@@ -238,6 +250,17 @@
             <!-- Опции для модульной пластронной системы -->
             <div id="sub-modular" style="display: none;">
               <div class="form-group" style="margin-bottom: 0.65rem;">
+                <label>Глубина функционального блока</label>
+                <select id="sel-fb-depth" onchange="onFbDepthChange()">
+                  <option value="400">400 мм</option>
+                  <option value="600">600 мм</option>
+                </select>
+                <div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 0.25rem;">
+                  <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Не больше глубины шкафа. По умолчанию — по глубине шкафа.
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0.65rem;">
                 <label>Компенсационные пластроны</label>
                 <select id="sel-comp-type" onchange="render()">
                   <option value="perf" selected>Перфорированные пластроны (по каталогу)</option>
@@ -275,10 +298,10 @@
                 </label>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.45rem;">
-                  <button type="button" class="btn-tier-add" onclick="addModularTier('din150')">
+                  <button type="button" class="btn-tier-add" id="btn-add-din150" onclick="addModularTier('din150')">
                     <i class="fa-solid fa-plus"></i> DIN 150 мм
                   </button>
-                  <button type="button" class="btn-tier-add" onclick="addModularTier('din200')">
+                  <button type="button" class="btn-tier-add" id="btn-add-din200" onclick="addModularTier('din200')">
                     <i class="fa-solid fa-plus"></i> DIN 200 мм
                   </button>
                 </div>
@@ -329,6 +352,10 @@
                     <option value="200" selected>H = 200 мм</option>
                     <option value="300">H = 300 мм</option>
                     <option value="400">H = 400 мм</option>
+                    <option value="450">H = 450 мм</option>
+                    <option value="500">H = 500 мм</option>
+                    <option value="550">H = 550 мм</option>
+                    <option value="600">H = 600 мм</option>
                   </select>
                   <button type="button" class="btn-tier-add" style="flex: 1.9;" onclick="addModularTier('partial_mp')">
                     <i class="fa-solid fa-plus"></i> Частичная монтажная плата
@@ -379,13 +406,14 @@
             <!-- Внутренний кабельный отсек (Правило 15) -->
             <div class="form-group" id="box-cable-comp" style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed var(--border);">
               <label style="font-size: 0.75rem; font-weight: 600;">Внутренний кабельный отсек / шинный опуск</label>
-              <select id="sel-cable-comp" onchange="render()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
-                <option value="none" selected>Не требуется</option>
+              <select id="sel-cable-comp" onchange="onCableCompChange()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                <option value="0" selected>Не требуется</option>
                 <option value="200">Отсек шириной 200 мм (полноразмерная секционная дверь)</option>
                 <option value="400">Отсек шириной 400 мм (полноразмерная секционная дверь)</option>
+                <option value="600">Отсек шириной 600 мм (полноразмерная секционная дверь)</option>
               </select>
               <div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 0.25rem;">
-                <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Внутренний отсек шириной 600 мм не предусмотрен каталогом OptiBox M.
+                <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Отсек уменьшает ширину функционального блока. Остаток должен быть не менее 400 мм и соответствовать каталогу.
               </div>
             </div>
 
@@ -501,6 +529,8 @@
           <span class="counter-badge" id="items-count">Позиций: 0</span>
         </div>
 
+        <div id="config-alert" class="config-alert" style="display: none;"></div>
+
         <div class="table-container" id="spec-table-wrap">
           <div class="table-responsive">
             <table>
@@ -557,7 +587,7 @@
   <div id="toast" class="toast">Скопировано в буфер обмена!</div>
 
   <script src="../src/modules/utils/settings.js"></script>
-  <script src="./data.js"></script>
+  <script src="./bom.js"></script>
   <script src="./preview.js"></script>
   <script src="./app.js"></script>
 </body>

@@ -440,6 +440,25 @@ select:focus {
   gap: 0.35rem;
 }
 
+.config-alert {
+  margin-bottom: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.config-alert__item {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+  margin: 0.15rem 0;
+}
+.config-alert__item--error { color: #b91c1c; }
+.config-alert__item--warning { color: #92400e; }
+.config-alert__item i { margin-top: 0.12rem; }
+
 /* Наборный стек модульной системы */
 .btn-tier-add {
   display: inline-flex;
@@ -1038,6 +1057,13 @@ html[data-theme="dark"],
 [data-theme="dark"] .cabinet-svg text {
   fill: #e2e8f0;
 }
+
+[data-theme="dark"] .config-alert {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+[data-theme="dark"] .config-alert__item--error { color: #fca5a5; }
+[data-theme="dark"] .config-alert__item--warning { color: #fcd34d; }
 
 [data-theme="dark"] .toggle-opresh-slider {
   background: rgba(255, 255, 255, 0.2);

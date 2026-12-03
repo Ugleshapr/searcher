@@ -1,12 +1,21 @@
-let DB = window.OPTIBOX_DB;
+let DB = null;
 
 async function init() {
   if (!DB) {
     try {
-      const res = await fetch('./data.json');
+      const res = await fetch('./data.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       DB = await res.json();
     } catch(e) {
       console.error("Ошибка загрузки данных", e);
+      const emptyEl = document.getElementById('spec-empty');
+      const tableWrap = document.getElementById('spec-table-wrap');
+      if (tableWrap) tableWrap.style.display = 'none';
+      if (emptyEl) {
+        emptyEl.style.display = 'block';
+        emptyEl.innerText = 'Не удалось загрузить данные каталога OptiBox M. Обновите страницу.';
+      }
+      return;
     }
   }
 
@@ -34,6 +43,9 @@ async function init() {
   }
 
   updateDimensions();
+  updateFbDepthOptions();
+  updateCableCompartmentOptions();
+  updateLineupVisibility();
   render();
 }
 
@@ -68,6 +80,53 @@ function updateDimensions() {
   updateProOptionsAvailability();
 }
 
+function updateFbDepthOptions() {
+  const dEl = document.getElementById('sel-d');
+  const sel = document.getElementById('sel-fb-depth');
+  if (!dEl || !sel) return;
+  const d = parseInt(dEl.value) || 600;
+  const allowed = d <= 500 ? [400] : [400, 600];
+  const defaultValue = d <= 500 ? 400 : 600;
+  const depthChanged = sel.dataset.lastD && sel.dataset.lastD !== String(d);
+  const keepUserChoice = sel.dataset.userSet === '1' && !depthChanged;
+  const current = parseInt(sel.value);
+  sel.innerHTML = allowed.map(v => `<option value="${v}">${v} мм</option>`).join('');
+  const next = keepUserChoice && allowed.includes(current) ? current : defaultValue;
+  sel.value = String(next);
+  sel.dataset.lastD = String(d);
+  sel.disabled = false;
+}
+
+function onFbDepthChange() {
+  const sel = document.getElementById('sel-fb-depth');
+  if (sel) sel.dataset.userSet = '1';
+  render();
+}
+
+function updateCableCompartmentOptions() {
+  const wEl = document.getElementById('sel-w');
+  const sel = document.getElementById('sel-cable-comp');
+  if (!wEl || !sel) return;
+  const w = parseInt(wEl.value) || 800;
+  const current = parseInt(sel.value) || 0;
+  const allowed = [0, 200, 400, 600].filter(v => {
+    if (v === 0) return true;
+    const rest = w - v;
+    return rest >= 400 && [400, 600, 800, 1000, 1200].includes(rest);
+  });
+  sel.innerHTML = [
+    { value: '0', label: 'Не требуется' },
+    { value: '200', label: 'Отсек шириной 200 мм (полноразмерная секционная дверь)' },
+    { value: '400', label: 'Отсек шириной 400 мм (полноразмерная секционная дверь)' },
+    { value: '600', label: 'Отсек шириной 600 мм (полноразмерная секционная дверь)' }
+  ].map(o => `<option value="${o.value}" ${allowed.includes(Number(o.value)) ? '' : 'disabled'}>${o.label}</option>`).join('');
+  sel.value = String(allowed.includes(current) ? current : 0);
+}
+
+function onCableCompChange() {
+  updateProOptionsAvailability();
+}
+
 var currentMode = 'basic';
 var previewMode = 'front';
 var basicSideRailsQty = 4;
@@ -96,7 +155,28 @@ function setMode(mode) {
     proAccs.style.display = 'none';
   }
 
+  updateLineupVisibility();
   updateProOptionsAvailability();
+  render();
+}
+
+function updateLineupVisibility() {
+  const isPro = currentMode === 'pro';
+  const wrap = document.getElementById('wrap-lineup');
+  const lblSides = document.getElementById('lbl-sides');
+  const sub = document.getElementById('sub-inter-cabinet');
+  const lineup = document.getElementById('sel-lineup')?.value || 'single';
+  const sides = document.getElementById('chk-sides');
+  if (wrap) wrap.style.display = isPro ? 'block' : 'none';
+  if (lblSides) lblSides.style.display = isPro ? 'none' : 'flex';
+  if (sub) {
+    if (isPro) sub.style.display = lineup === 'single' ? 'none' : 'block';
+    else sub.style.display = (sides && !sides.checked) ? 'block' : 'none';
+  }
+}
+
+function onLineupChange() {
+  updateLineupVisibility();
   render();
 }
 
@@ -231,11 +311,7 @@ function onDoorTypeChange() {
 }
 
 function onSidesChange() {
-  const chkSides = document.getElementById('chk-sides');
-  const subInter = document.getElementById('sub-inter-cabinet');
-  if (subInter) {
-    subInter.style.display = (chkSides && !chkSides.checked) ? 'block' : 'none';
-  }
+  updateLineupVisibility();
   render();
 }
 
@@ -268,13 +344,25 @@ function onAcbToggle() {
   if (isChecked) {
     const exists = modularTiers.some(t => t.type === 'acb');
     if (!exists) {
+      const config = getConfig();
+      const cap = window.OptiboxBom.getTierCapacity(config, DB);
+      const used = modularTiers.reduce((sum, t) => sum + t.height, 0);
+      if (cap.max && used + acbH > cap.max) {
+        alert(`Отсек OptiMat A (${acbH} мм) не помещается: свободно ${Math.max(cap.max - used, 0)} мм.`);
+        if (chk) chk.checked = false;
+        if (optBox) optBox.style.display = 'none';
+        renderTierList();
+        updateModularHeightIndicator();
+        render();
+        return;
+      }
       // Всегда ставим в самый низ стека (по умолчанию)
       modularTiers.push({
         id: nextTierId++,
         type: 'acb',
         height: acbH,
         name: `Отсек выключателя OptiMat A (${acbH} мм)`,
-                        badgeCls: 'tier-badge-acb'
+        badgeCls: 'tier-badge-acb'
       });
     }
   } else {
@@ -288,15 +376,53 @@ function onAcbToggle() {
 }
 
 function onAcbHeightChange() {
-  const acbH = parseInt(document.getElementById('sel-acb-height')?.value) || 600;
+  const sel = document.getElementById('sel-acb-height');
+  const acbH = parseInt(sel?.value) || 600;
   const acbTier = modularTiers.find(t => t.type === 'acb');
   if (acbTier) {
+    const config = getConfig();
+    const cap = window.OptiboxBom.getTierCapacity(config, DB);
+    const otherUsed = modularTiers.filter(t => t.type !== 'acb').reduce((sum, t) => sum + t.height, 0);
+    if (cap.max && otherUsed + acbH > cap.max) {
+      alert(`Отсек OptiMat A (${acbH} мм) не помещается: свободно ${Math.max(cap.max - otherUsed, 0)} мм.`);
+      if (sel) sel.value = String(acbTier.height);
+      return;
+    }
     acbTier.height = acbH;
     acbTier.name = `Отсек выключателя OptiMat A (${acbH} мм)`;
   }
   renderTierList();
   updateModularHeightIndicator();
   render();
+}
+
+function updateAccessoryOptions() {
+  const wEl = document.getElementById('sel-w');
+  const w = parseInt(wEl?.value) || 800;
+  const selCable = document.getElementById('sel-cable-entry');
+  if (selCable) {
+    const brush = selCable.querySelector('option[value="brush"]');
+    const hasBrush = DB?.cable_and_service?.brush?.[w] !== undefined;
+    if (brush) brush.disabled = !hasBrush;
+    if (selCable.value === 'brush' && !hasBrush) selCable.value = 'standard';
+  }
+
+  const chkDoorRails = document.getElementById('chk-door-rails');
+  const hasDoorRails = DB?.cable_and_service?.door_rails?.[w] !== undefined;
+  if (chkDoorRails) {
+    if (chkDoorRails.checked && !hasDoorRails) chkDoorRails.checked = false;
+    chkDoorRails.disabled = !hasDoorRails;
+    const label = chkDoorRails.closest('label');
+    if (label) label.style.opacity = hasDoorRails ? '1' : '0.5';
+  }
+
+  const chkSeismic = document.getElementById('chk-seismic-plinth');
+  if (chkSeismic && w === 300) {
+    chkSeismic.checked = false;
+    chkSeismic.disabled = true;
+    const label = document.getElementById('lbl-seismic-plinth');
+    if (label) label.style.opacity = '0.5';
+  }
 }
 
 function updateProOptionsAvailability() {
@@ -469,17 +595,50 @@ function updateProOptionsAvailability() {
     }
   }
 
+  updateFbDepthOptions();
+  updateCableCompartmentOptions();
+  updateAccessoryOptions();
   updateMountingOptionsAvailability();
+
+  const selMount = document.getElementById('sel-mounting-type');
+  const isModular = (selMount?.value || 'mp_2mm') === 'modular';
+  const cableSel = document.getElementById('sel-cable-comp');
+  const cableBefore = cableSel?.value;
+  if (cableSel) {
+    const cableAllowed = currentMode === 'pro' && isModular && !chkAcb?.checked;
+    if (!cableAllowed) {
+      cableSel.value = '0';
+      cableSel.disabled = true;
+    } else {
+      cableSel.disabled = false;
+    }
+  }
+
+  const effectiveWidth = window.OptiboxBom.getEffectiveWidth(getConfig());
+  const dinAllowed = [600, 800, 1000].includes(effectiveWidth);
+  ['btn-add-din150', 'btn-add-din200'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = !dinAllowed;
+  });
+
   updateModularHeightIndicator();
+  if (cableSel && cableSel.value !== cableBefore) render();
 }
 
 var modularTiers = [];
 var nextTierId = 1;
 
 function addModularTier(type, height) {
-  const hEl = document.getElementById('sel-h');
-  const h = parseInt(hEl?.value) || 2000;
-  const maxUsefulH = h - 150;
+  const config = getConfig();
+  const cap = window.OptiboxBom.getTierCapacity(config, DB);
+  const maxUsefulH = cap.max || 0;
+  const effectiveWidth = window.OptiboxBom.getEffectiveWidth(config);
+  const isExternal = config.doorType === 'front_panels' || config.doorType === 'sectional';
+
+  if ((type === 'din150' || type === 'din200') && ![600, 800, 1000].includes(effectiveWidth)) {
+    alert('Комплекты DIN выпускаются только для ширины 600/800/1000 мм.');
+    return;
+  }
 
   let tierHeight = 0;
   let name = '';
@@ -500,11 +659,15 @@ function addModularTier(type, height) {
     tierHeight = parseInt(height || sel?.value) || 200;
     if (plastronType === 'perf') {
       type = 'perf';
-      name = `Пластрон перфорированный ${tierHeight} мм`;
+      name = isExternal
+        ? `Лицевая панель перфорированная ${tierHeight} мм`
+        : `Пластрон перфорированный ${tierHeight} мм`;
       badgeCls = 'tier-badge-blind';
     } else {
       type = 'blind';
-      name = `Пластрон глухой ${tierHeight} мм`;
+      name = isExternal
+        ? `Лицевая панель глухая ${tierHeight} мм`
+        : `Пластрон глухой ${tierHeight} мм`;
       badgeCls = 'tier-badge-blind';
     }
   } else if (type === 'sectional_door') {
@@ -525,7 +688,7 @@ function addModularTier(type, height) {
     const warnEl = document.getElementById('height-warning');
     if (warnEl) {
       warnEl.style.display = 'flex';
-      warnEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Превышена монтажная высота каркаса`;
+      warnEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Превышена высота стойки функционального блока`;
     }
     const barEl = document.getElementById('height-bar');
     if (barEl) barEl.classList.add('overflow');
@@ -580,12 +743,11 @@ function clearAllTiers() {
 }
 
 function autoFillRemainingPlastrons() {
-  const hEl = document.getElementById('sel-h');
-  const wEl = document.getElementById('sel-w');
-  const h = parseInt(hEl?.value) || 2000;
-  const w = parseInt(wEl?.value) || 800;
-
-  const maxUsefulH = h - 150;
+  const config = getConfig();
+  const cap = window.OptiboxBom.getTierCapacity(config, DB);
+  const maxUsefulH = cap.max || 0;
+  const effectiveWidth = window.OptiboxBom.getEffectiveWidth(config);
+  const isExternal = config.doorType === 'front_panels' || config.doorType === 'sectional';
   const currentUsed = modularTiers.reduce((sum, t) => sum + t.height, 0);
   const remaining = maxUsefulH - currentUsed;
 
@@ -593,12 +755,12 @@ function autoFillRemainingPlastrons() {
     const warnEl = document.getElementById('height-warning');
     if (warnEl) {
       warnEl.style.display = 'flex';
-      warnEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Превышена монтажная высота каркаса`;
+      warnEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Превышена высота стойки функционального блока`;
     }
     return;
   }
 
-  const available = Object.keys(DB?.blind_plastrons?.[w] || {}).map(Number).sort((a, b) => b - a);
+  const available = Object.keys(DB?.blind_plastrons?.[effectiveWidth] || {}).map(Number).sort((a, b) => b - a);
   if (!available.length) return;
 
   function solve(sizes) {
@@ -630,7 +792,7 @@ function autoFillRemainingPlastrons() {
       id: nextTierId++,
       type: 'blind',
       height: itemH,
-      name: `Пластрон глухой ${itemH} мм`,
+      name: isExternal ? `Лицевая панель глухая ${itemH} мм` : `Пластрон глухой ${itemH} мм`,
       badgeCls: 'tier-badge-blind'
     };
 
@@ -655,7 +817,6 @@ function moveModularTier(index, delta) {
   const item = modularTiers.splice(index, 1)[0];
   modularTiers.splice(targetIndex, 0, item);
   renderTierList();
-  renderCabinetPreview();
   render();
 }
 
@@ -664,18 +825,13 @@ function duplicateModularTier(id) {
   if (index === -1) return;
   const tier = modularTiers[index];
 
-  const hEl = document.getElementById('sel-h');
-  const h = parseInt(hEl?.value) || 2000;
-  const maxUsefulH = h - 150;
+  const config = getConfig();
+  const cap = window.OptiboxBom.getTierCapacity(config, DB);
+  const maxUsefulH = cap.max || 0;
   const currentUsed = modularTiers.reduce((sum, t) => sum + t.height, 0);
 
   if (currentUsed + tier.height > maxUsefulH) {
-    const toast = document.getElementById('toast');
-    if (toast) {
-      toast.innerText = 'Недостаточно свободной высоты для дублирования яруса!';
-      toast.classList.add('show');
-      setTimeout(() => toast.classList.remove('show'), 2200);
-    }
+    alert('Недостаточно свободной высоты для дублирования яруса!');
     return;
   }
 
@@ -789,7 +945,6 @@ function onTierDrop(e, targetIndex) {
 
   modularTiers.splice(Math.max(0, newIndex), 0, movedItem);
   renderTierList();
-  renderCabinetPreview();
   render();
 }
 
@@ -818,15 +973,11 @@ function onMountingTypeChange() {
 }
 
 function updateModularHeightIndicator() {
-  const hEl = document.getElementById('sel-h');
-  const wEl = document.getElementById('sel-w');
-  if (!hEl) return;
-  const h = parseInt(hEl.value) || 2000;
-  const w = parseInt(wEl?.value) || 600;
-
-  const maxUsefulH = Math.max(h - 150, 0);
+  const config = getConfig();
+  const cap = window.OptiboxBom.getTierCapacity(config, DB);
+  const effectiveWidth = window.OptiboxBom.getEffectiveWidth(config);
   const used = modularTiers.reduce((sum, t) => sum + t.height, 0);
-  const total = maxUsefulH;
+  const total = cap.max || 0;
 
   const textEl = document.getElementById('height-indicator-text');
   const barEl = document.getElementById('height-bar');
@@ -838,7 +989,9 @@ function updateModularHeightIndicator() {
     textEl.innerHTML = `<span>Занято: <strong>${used}</strong> из <strong>${total}</strong> мм</span><span>${pct}%</span>`;
   }
   if (subtextEl) {
-    subtextEl.innerHTML = `(с учетом обязательных компенсаторов и доборов 150 мм)`;
+    subtextEl.innerHTML = cap.mandatoryHeight
+      ? `(стойка ФБ: ${cap.postHeight || '—'} мм, обязательные ${cap.mandatoryHeight} мм)`
+      : `(стойка ФБ: ${cap.postHeight || '—'} мм)`;
   }
   if (barEl) {
     barEl.style.width = `${Math.min(pct, 100)}%`;
@@ -847,14 +1000,14 @@ function updateModularHeightIndicator() {
   if (warnEl) {
     warnEl.style.display = used > total ? 'flex' : 'none';
     if (used > total) {
-      warnEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Превышена монтажная высота каркаса`;
+      warnEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Превышена высота стойки функционального блока`;
     }
   }
 
   let modulesPerRow = 0;
-  if (w === 600) modulesPerRow = 24;
-  else if (w === 800) modulesPerRow = 35;
-  else if (w === 1000) modulesPerRow = 46;
+  if (effectiveWidth === 600) modulesPerRow = 24;
+  else if (effectiveWidth === 800) modulesPerRow = 35;
+  else if (effectiveWidth === 1000) modulesPerRow = 46;
 
   const dinCount = modularTiers.filter(t => t.type === 'din150' || t.type === 'din200').length;
   const totalModules = dinCount * modulesPerRow;
@@ -887,78 +1040,6 @@ function setRightView(view) {
   }
 }
 
-function updateStatusBar() {
-  const hEl = document.getElementById('sel-h');
-  const wEl = document.getElementById('sel-w');
-  const dEl = document.getElementById('sel-d');
-  const plinthEl = document.getElementById('sel-plinth');
-
-  const h = hEl ? hEl.value : '2000';
-  const w = wEl ? wEl.value : '800';
-  const d = dEl ? dEl.value : '600';
-  const plinth = plinthEl ? plinthEl.value : '100';
-
-  // 1. Габариты
-  const dimEl = document.getElementById('status-dim');
-  if (dimEl) {
-    const plinthStr = (plinth && plinth !== '0') ? ` (+${plinth})` : '';
-    dimEl.innerText = `${h}×${w}×${d}${plinthStr}`;
-  }
-
-  // 2. Высота и 3. Модули
-  const heightEl = document.getElementById('status-height');
-  const modEl = document.getElementById('status-modules');
-
-  if (currentMode === 'pro') {
-    const mountType = document.getElementById('sel-mounting-type')?.value;
-    if (mountType === 'modular') {
-      const maxH = Math.max(parseInt(h) - 150, 0);
-      const usedH = modularTiers.reduce((acc, t) => acc + t.height, 0);
-      if (heightEl) heightEl.innerText = `${usedH} / ${maxH} мм`;
-
-      let modulesPerRow = 0;
-      const widthVal = parseInt(w);
-      if (widthVal === 600) modulesPerRow = 24;
-      else if (widthVal === 800) modulesPerRow = 35;
-      else if (widthVal === 1000) modulesPerRow = 46;
-
-      const dinCount = modularTiers.filter(t => t.type === 'din150' || t.type === 'din200').length;
-      const totalMods = dinCount * modulesPerRow;
-      if (modEl) modEl.innerText = `${totalMods} мод.`;
-    } else if (mountType === 'mp_2mm' || mountType === 'mp_3mm') {
-      if (heightEl) heightEl.innerText = (mountType === 'mp_3mm') ? 'МП 3 мм' : 'Сплошная МП';
-      if (modEl) modEl.innerText = '—';
-    } else {
-      if (heightEl) heightEl.innerText = 'Без монтажа';
-      if (modEl) modEl.innerText = '—';
-    }
-  } else {
-    // Basic mode
-    const basicMounting = document.getElementById('sel-basic-mounting')?.value;
-    if (basicMounting === 'mp') {
-      if (heightEl) heightEl.innerText = (w === '300') ? '—' : 'Сплошная МП';
-    } else if (basicMounting === 'rails') {
-      const chkAcb = document.getElementById('chk-basic-acb-shelf')?.checked;
-      const railProfile = document.getElementById('sel-rail-profile')?.value || '49';
-      const sQty = basicSideRailsQty;
-      const cQty = basicCrossRailsQty;
-      let desc = [];
-      if (chkAcb) desc.push('Полка ACB');
-      if (sQty) desc.push(`${sQty} бок.`);
-      if (cQty) desc.push(`${cQty} попер.`);
-      if (desc.length) {
-        desc.push(`(${railProfile} мм)`);
-        if (heightEl) heightEl.innerText = desc.join(' ');
-      } else {
-        if (heightEl) heightEl.innerText = 'Рейки (0)';
-      }
-    } else {
-      if (heightEl) heightEl.innerText = 'Без монтажа';
-    }
-    if (modEl) modEl.innerText = '—';
-  }
-}
-
 function updateMountingOptionsAvailability() {
   const wEl = document.getElementById('sel-w');
   const hEl = document.getElementById('sel-h');
@@ -976,7 +1057,7 @@ function updateMountingOptionsAvailability() {
 
   const hasMp2 = w !== 300 && DB?.mounting_plates?.[`${h}x${w}`] !== undefined;
   const hasMp3 = DB?.internal_mounting?.mp_3mm?.[h]?.[w] !== undefined;
-  const hasMod = (w === 600 || w === 800 || w === 1000) && h >= 1800;
+  const hasMod = [400, 600, 800, 1000, 1200].includes(w) && h >= 1800;
 
   // Базовый селект монтажа и доступность рейки / полки ACB
   updateBasicRailsAvailability();
@@ -998,587 +1079,12 @@ function updateMountingOptionsAvailability() {
   onMountingTypeChange();
 }
 
-function getName(art) {
-  return DB?.catalog[art] || `Элемент OptiBox M (арт. ${art})`;
-}
-
-function getPartialPlatesForHeight(remainingH, width) {
-  const platesMap = DB?.partial_mounting_plates?.[width];
-  if (!platesMap || remainingH < 150) return [];
-
-  const available = Object.keys(platesMap).map(Number).sort((a, b) => b - a);
-  const result = [];
-  let rem = remainingH;
-
-  for (const sz of available) {
-    while (rem >= sz) {
-      result.push({ art: platesMap[sz], name: getName(platesMap[sz]), qty: 1 });
-      rem -= sz;
-    }
-  }
-  return result;
-}
-
 var currentSections = {
   base: [],
   mounting: [],
   plinth: [],
   accessories: []
 };
-
-function render() {
-  if (!DB) return;
-  const h = document.getElementById('sel-h').value;
-  const w = document.getElementById('sel-w').value;
-  const d = document.getElementById('sel-d').value;
-  const plinth = document.getElementById('sel-plinth').value;
-  const hasSides = document.getElementById('chk-sides').checked;
-
-  const key = `${h}x${w}x${d}`;
-  const frame = DB.frames[key];
-  const tbody = document.getElementById('spec-table-body');
-  const tableWrap = document.getElementById('spec-table-wrap');
-  const emptyEl = document.getElementById('spec-empty');
-
-  tbody.innerHTML = '';
-
-  currentSections = {
-    base: [],
-    mounting: [],
-    plinth: [],
-    accessories: []
-  };
-
-  if (!frame) {
-    tableWrap.style.display = 'none';
-    emptyEl.style.display = 'block';
-    emptyEl.innerText = `Типоразмер ${key} отсутствует в каталоге OptiBox M`;
-    document.getElementById('items-count').innerText = 'Позиций: 0';
-    renderCabinetPreview();
-    updateStatusBar();
-    return;
-  }
-
-  tableWrap.style.display = '';
-  emptyEl.style.display = 'none';
-
-  // БЛОК 1: Каркас
-  if (frame.posts) currentSections.base.push({ art: frame.posts, name: getName(frame.posts), qty: 1 });
-  if (frame.roof_base) currentSections.base.push({ art: frame.roof_base, name: getName(frame.roof_base), qty: 1 });
-
-  let doorArt = frame.door;
-  if (currentMode === 'pro') {
-    const doorType = document.getElementById('sel-door-type')?.value || 'solid';
-
-    if (doorType === 'none' || doorType === 'front_panels' || doorType === 'sectional') {
-      doorArt = null;
-      if (doorType === 'front_panels' || doorType === 'sectional') {
-        // Правило 4: по умолчанию перфорированные компенсационные панели
-        const compType = document.getElementById('sel-comp-type')?.value || 'perf';
-        const compArt = (compType === 'perf') ? DB?.external_facades?.comp_front_perf?.[w] : DB?.external_facades?.comp_front_blind?.[w];
-        if (compArt) currentSections.base.push({ art: compArt, name: getName(compArt), qty: 1 });
-        // Правило 7: для внешней модульной системы по умолчанию подбирается одна перфорированная панель 200 мм для шинной сборки
-        const busbarFacadeArt = DB?.external_facades?.busbar_facade_200?.[w];
-        if (busbarFacadeArt) currentSections.base.push({ art: busbarFacadeArt, name: getName(busbarFacadeArt), qty: 1 });
-      }
-    } else if (w === '1200' || doorType === 'double') {
-      doorArt = DB?.doors?.double?.[w]?.[h] || frame.door;
-    } else if (doorType === 'glass') {
-      doorArt = DB?.doors?.glass?.[w]?.[h] || frame.door;
-    } else if (doorType === 'part_glass') {
-      doorArt = DB?.doors?.part_glass?.[w]?.[h] || frame.door;
-    }
-  }
-  if (doorArt) currentSections.base.push({ art: doorArt, name: getName(doorArt), qty: 1 });
-  if (frame.rear_panel) currentSections.base.push({ art: frame.rear_panel, name: getName(frame.rear_panel), qty: 1 });
-
-  // БЛОК 2: Панели и монтажные платы
-  if (hasSides) {
-    if (frame.side_panels) {
-      currentSections.mounting.push({ art: frame.side_panels, name: getName(frame.side_panels), qty: 1 });
-    }
-  } else {
-    const bayingArt = DB?.accessories?.baying_kit || '419725';
-    currentSections.mounting.push({ art: bayingArt, name: getName(bayingArt), qty: 1 });
-    if (document.getElementById('chk-inter-mp')?.checked) {
-      const interMpArt = DB?.inter_cabinet?.intermediate_mp?.[h];
-      if (interMpArt) currentSections.mounting.push({ art: interMpArt, name: getName(interMpArt), qty: 1 });
-    }
-  }
-
-  if (currentMode === 'basic') {
-    const basicMounting = document.getElementById('sel-basic-mounting')?.value || 'mp';
-    if (basicMounting === 'mp') {
-      if (w !== '300') {
-        const mpArt = DB.mounting_plates[`${h}x${w}`];
-        if (mpArt) {
-          currentSections.mounting.push({ art: mpArt, name: getName(mpArt), qty: 1 });
-          // Траверса монтажная 2 шт (согласно Листу 1 R16)
-          const travArt = DB?.internal_mounting?.traverses?.[d];
-          if (travArt) {
-            currentSections.mounting.push({ art: travArt, name: getName(travArt), qty: 1 });
-          }
-          currentSections.mounting.push({ art: DB.accessories.plate_brackets, name: getName(DB.accessories.plate_brackets), qty: 1 });
-        }
-      }
-    } else if (basicMounting === 'rails') {
-      const railProfile = document.getElementById('sel-rail-profile')?.value || '49';
-      const sideRailsMap49 = {
-        '400': '419728', '500': '419729', '600': '419730',
-        '800': '419731', '1000': '419732', '1200': '419727'
-      };
-      const sideRailsMap74 = {
-        '400': '419733', '500': '419734', '600': '419735',
-        '800': '419736', '1000': '419737', '1200': '419738'
-      };
-      const crossRailsMap49 = {
-        '400': '419739', '500': '419978', '600': '419740',
-        '800': '419741', '1000': '419742', '1200': '419743'
-      };
-      const crossRailsMap74 = {
-        '400': '419744', '500': '419984', '600': '419745',
-        '800': '419746', '1000': '419747', '1200': '419748'
-      };
-
-      const sideMap = (railProfile === '74') ? sideRailsMap74 : sideRailsMap49;
-      const crossMap = (railProfile === '74') ? crossRailsMap74 : crossRailsMap49;
-
-      if (basicSideRailsQty > 0) {
-        const railArt = sideMap[d];
-        if (railArt) {
-          currentSections.mounting.push({ art: railArt, name: getName(railArt), qty: basicSideRailsQty });
-        }
-      }
-      if (basicCrossRailsQty > 0) {
-        const crossRailArt = crossMap[w];
-        if (crossRailArt) {
-          currentSections.mounting.push({ art: crossRailArt, name: getName(crossRailArt), qty: basicCrossRailsQty });
-        }
-      }
-      const chkAcb = document.getElementById('chk-basic-acb-shelf');
-      if (chkAcb && chkAcb.checked && parseInt(w) >= 600 && parseInt(d) >= 600) {
-        const shelfArt = DB?.internal_mounting?.acb?.shelf?.[w];
-        if (shelfArt) {
-          currentSections.mounting.push({ art: shelfArt, name: getName(shelfArt), qty: 1 });
-        }
-      }
-    }
-  } else {
-    // PRO режим
-    const isAcb = document.getElementById('chk-acb')?.checked;
-    const acbH = isAcb ? (parseInt(document.getElementById('sel-acb-height')?.value) || 600) : 0;
-
-    if (isAcb) {
-      const shelfArt = DB?.internal_mounting?.acb?.shelf?.[w];
-      if (shelfArt) currentSections.mounting.push({ art: shelfArt, name: getName(shelfArt), qty: 1 });
-
-      let zoneArt = null;
-      if (acbH === 450) {
-        zoneArt = (w === '600') ? '419989' : (w === '800' ? '419990' : null);
-      } else {
-        zoneArt = DB?.internal_mounting?.acb?.zoning?.[w];
-      }
-      if (zoneArt) currentSections.mounting.push({ art: zoneArt, name: getName(zoneArt), qty: 1 });
-
-      const acbPostArt = DB?.internal_mounting?.acb?.posts?.[h];
-      if (acbPostArt) currentSections.mounting.push({ art: acbPostArt, name: getName(acbPostArt), qty: 1 });
-
-      // Поперечные рейки 49 мм по глубине каркаса для установки отсека ACB
-      const crossRailArt = DB?.cross_rails?.[d];
-      if (crossRailArt) {
-        currentSections.mounting.push({ art: crossRailArt, name: getName(crossRailArt), qty: 1 });
-      }
-
-      const acbSidePanels = {
-        450: { 400: '419085', 600: '419086' },
-        600: { 400: '419091', 600: '419092' }
-      };
-      const acbSideArt = acbSidePanels[acbH]?.[d] || (acbH === 450 ? '419086' : '419092');
-      if (acbSideArt && DB?.catalog?.[acbSideArt]) {
-        currentSections.mounting.push({ art: acbSideArt, name: getName(acbSideArt), qty: 1 });
-      }
-    }
-
-    const mountType = document.getElementById('sel-mounting-type')?.value || 'mp_2mm';
-
-    if (mountType === 'mp_2mm' || mountType === 'mp_3mm') {
-      if (isAcb) {
-        const remH = parseInt(h) - acbH;
-        const partials = getPartialPlatesForHeight(remH, w);
-        for (const p of partials) {
-          currentSections.mounting.push(p);
-        }
-      } else {
-        if (mountType === 'mp_2mm' && w !== '300') {
-          const mpArt = DB.mounting_plates[`${h}x${w}`];
-          if (mpArt) {
-            currentSections.mounting.push({ art: mpArt, name: getName(mpArt), qty: 1 });
-            currentSections.mounting.push({ art: DB.accessories.plate_brackets, name: getName(DB.accessories.plate_brackets), qty: 1 });
-          }
-        } else if (mountType === 'mp_3mm') {
-          const mp3Art = DB?.internal_mounting?.mp_3mm?.[h]?.[w];
-          if (mp3Art) {
-            currentSections.mounting.push({ art: mp3Art, name: getName(mp3Art), qty: 1 });
-            currentSections.mounting.push({ art: DB.accessories.plate_brackets, name: getName(DB.accessories.plate_brackets), qty: 1 });
-          }
-        }
-      }
-
-      if (document.getElementById('chk-mp-traverses')?.checked) {
-        const travArt = DB?.internal_mounting?.traverses?.[d];
-        if (travArt) currentSections.mounting.push({ art: travArt, name: getName(travArt), qty: 1 });
-        const fixArt = DB?.internal_mounting?.mp_fixator || '419753';
-        currentSections.mounting.push({ art: fixArt, name: getName(fixArt), qty: 1 });
-      }
-    } else if (mountType === 'modular') {
-      const doorType = document.getElementById('sel-door-type')?.value || 'solid';
-      const isExternalFacade = (doorType === 'front_panels' || doorType === 'sectional');
-
-      // 1. Стойки пластронной системы (для внутренней модульной системы)
-      const postArt = DB?.internal_mounting?.plastron_posts?.[h];
-      if (postArt) currentSections.mounting.push({ art: postArt, name: getName(postArt), qty: 1 });
-
-      // 2. Компенсационные пластроны (Правило 4: по умолчанию перфорированные)
-      const compType = document.getElementById('sel-comp-type')?.value || 'perf';
-      const compArt = (compType === 'perf') ? DB?.internal_mounting?.comp_perf?.[w] : DB?.internal_mounting?.comp_blind?.[w];
-      if (compArt) currentSections.mounting.push({ art: compArt, name: getName(compArt), qty: 1 });
-
-      // 3. Доборы пластронной системы
-      const doborArt = DB?.internal_mounting?.dobors?.[w];
-      if (doborArt) currentSections.mounting.push({ art: doborArt, name: getName(doborArt), qty: 1 });
-
-      // 4. Правило 8: для внутренней модульной системы — перфорированный пластрон 200 мм для шинной сборки
-      if (!isExternalFacade) {
-        const busbarPlastronArt = DB?.internal_mounting?.busbar_plastron_200?.[w];
-        if (busbarPlastronArt) currentSections.mounting.push({ art: busbarPlastronArt, name: getName(busbarPlastronArt), qty: 1 });
-      }
-
-      // 5. Правила 9 и 10: Стойки функционального блока вертикальные
-      // Пластронная система: стойка ФБ с остатком 250 мм (Правило 9: 419231 для 2000 мм)
-      // Внешняя система: стойка ФБ с остатком 300 мм (Правило 10: 419232 для 2000 мм)
-      const fbPostCategory = isExternalFacade ? '300' : '250';
-      const fbPostArt = DB?.internal_mounting?.fb_posts?.[fbPostCategory]?.[h];
-      if (fbPostArt) {
-        currentSections.mounting.push({ art: fbPostArt, name: getName(fbPostArt), qty: 1 });
-        // Правило 1: Рейка поперечная 49 мм для установки стойки функционального блока
-        const fbRailArt = DB?.cross_rails?.[w] || DB?.cross_rails?.['600'];
-        if (fbRailArt) {
-          currentSections.mounting.push({ art: fbRailArt, name: getName(fbRailArt), qty: 1 });
-        }
-      }
-
-      // 6. Ограждение верхнее ФБ (отделение шинной сборки от функциональных блоков, Лист 2 R31)
-      const upperGuardArt = DB?.internal_mounting?.fb_guards?.upper?.[w]?.[d] || DB?.internal_mounting?.fb_guards?.upper?.[w]?.['400'];
-      if (upperGuardArt) {
-        currentSections.mounting.push({ art: upperGuardArt, name: getName(upperGuardArt), qty: 1 });
-      }
-
-      // Карта боковых панелей функциональных блоков 150-400 мм (Правило 11)
-      const fbSidePanelMap = {
-        150: { 400: '419063', 600: '419064' },
-        200: { 400: '419065', 600: '419066' },
-        250: { 400: '419067', 600: '419068' },
-        300: { 400: '419069', 600: '419070' },
-        350: { 400: '419071', 600: '419072' },
-        400: { 400: '419073', 600: '419074' }
-      };
-
-      const tierMap = new Map();
-      const fbSideMap = new Map();
-      let sectionalDoorCount = 0;
-      let fbBlocksCount = 0;
-
-      for (const tier of modularTiers) {
-        let art = null;
-        if (tier.type === 'din150') {
-          art = DB?.internal_mounting?.din_kits?.['150']?.[w];
-          // Правило 16: DIN-рейка оцинкованная 1000 мм КЭАЗ для каждого комплекта модульных АВ
-          const dinRailArt = '234389';
-          if (!tierMap.has(dinRailArt)) {
-            tierMap.set(dinRailArt, { art: dinRailArt, name: getName(dinRailArt), qty: 1 });
-          } else {
-            tierMap.get(dinRailArt).qty += 1;
-          }
-          // Панель боковая и монтажная для закрытия функционального блока с модульным оборудованием
-          const fbSideArt = fbSidePanelMap[150]?.[d] || fbSidePanelMap[150]?.[600] || (d === '400' ? '419063' : '419064');
-          if (fbSideArt && DB?.catalog?.[fbSideArt]) {
-            if (!fbSideMap.has(fbSideArt)) {
-              fbSideMap.set(fbSideArt, { art: fbSideArt, name: getName(fbSideArt), qty: 1 });
-            } else {
-              fbSideMap.get(fbSideArt).qty += 1;
-            }
-          }
-          fbBlocksCount++;
-        } else if (tier.type === 'din200') {
-          art = DB?.internal_mounting?.din_kits?.['200']?.[w];
-          // Правило 16: DIN-рейка оцинкованная 1000 мм КЭАЗ
-          const dinRailArt = '234389';
-          if (!tierMap.has(dinRailArt)) {
-            tierMap.set(dinRailArt, { art: dinRailArt, name: getName(dinRailArt), qty: 1 });
-          } else {
-            tierMap.get(dinRailArt).qty += 1;
-          }
-          // Панель боковая функционального блока 200 мм (Лист 2 R35)
-          const fbSideArt = fbSidePanelMap[200]?.[d] || fbSidePanelMap[200]?.[600] || (d === '400' ? '419065' : '419066');
-          if (fbSideArt && DB?.catalog?.[fbSideArt]) {
-            if (!fbSideMap.has(fbSideArt)) {
-              fbSideMap.set(fbSideArt, { art: fbSideArt, name: getName(fbSideArt), qty: 1 });
-            } else {
-              fbSideMap.get(fbSideArt).qty += 1;
-            }
-          }
-          // Панель монтажная глухая В200хШ (Лист 2 R36)
-          const fbMpArt = DB?.partial_mounting_plates?.[w]?.['200'];
-          if (fbMpArt) {
-            if (!tierMap.has(fbMpArt)) {
-              tierMap.set(fbMpArt, { art: fbMpArt, name: getName(fbMpArt), qty: 1 });
-            } else {
-              tierMap.get(fbMpArt).qty += 1;
-            }
-          }
-          fbBlocksCount++;
-        } else if (tier.type === 'blind') {
-          art = DB?.blind_plastrons?.[w]?.[tier.height];
-        } else if (tier.type === 'perf') {
-          art = DB?.perf_plastrons?.[w]?.[tier.height];
-        } else if (tier.type === 'sectional_door') {
-          art = DB?.external_facades?.sectional_doors?.[w]?.[tier.height];
-          sectionalDoorCount++;
-          fbBlocksCount++;
-        } else if (tier.type === 'partial_mp') {
-          art = DB?.partial_mounting_plates?.[w]?.[tier.height];
-          // Правила 11 и 12: для блоков 150-400 мм боковые панели ФБ, для 400-600 мм боковые панели релейных отсеков
-          let fbSideArt = null;
-          if (tier.height <= 350) {
-            fbSideArt = fbSidePanelMap[tier.height]?.[d] || fbSidePanelMap[tier.height]?.[600] || (d === '400' ? '419065' : '419066');
-          } else {
-            // Релейный отсек 400 - 600 мм (Правило 12)
-            const hKey = String(tier.height);
-            fbSideArt = DB?.internal_mounting?.relay_side_panels?.[hKey]?.[d] || DB?.internal_mounting?.relay_side_panels?.[hKey]?.[600] || (d === '400' ? '419083' : '419084');
-          }
-          if (fbSideArt && DB?.catalog?.[fbSideArt]) {
-            if (!fbSideMap.has(fbSideArt)) {
-              fbSideMap.set(fbSideArt, { art: fbSideArt, name: getName(fbSideArt), qty: 1 });
-            } else {
-              fbSideMap.get(fbSideArt).qty += 1;
-            }
-          }
-          fbBlocksCount++;
-        }
-
-        if (art) {
-          if (!tierMap.has(art)) {
-            tierMap.set(art, { art, name: getName(art), qty: 1 });
-          } else {
-            tierMap.get(art).qty += 1;
-          }
-        }
-      }
-
-      // Перемычки секционные: кол-во дверей + 1 (Лист 2 R55)
-      if (sectionalDoorCount > 0) {
-        const baffleArt = DB?.external_facades?.sectional_baffle?.[w];
-        if (baffleArt) {
-          tierMap.set(baffleArt, { art: baffleArt, name: getName(baffleArt), qty: sectionalDoorCount + 1 });
-        }
-      }
-
-      // Ограждение нижнее ФБ (разделение функц. блоков между собой, Лист 2 R32)
-      // Количество нижних ограждений равно количеству функциональных блоков
-      const lowerGuardArt = DB?.internal_mounting?.fb_guards?.lower?.[w]?.[d] || DB?.internal_mounting?.fb_guards?.lower?.[w]?.['400'];
-      if (lowerGuardArt && fbBlocksCount > 0) {
-        tierMap.set(lowerGuardArt, { art: lowerGuardArt, name: getName(lowerGuardArt), qty: fbBlocksCount });
-      }
-
-      // Внутренний кабельный отсек / шинный опуск (Правило 15, Лист 2 R40-R42)
-      const cableCompWidth = document.getElementById('sel-cable-comp')?.value;
-      if (cableCompWidth && cableCompWidth !== 'none') {
-        const cabPostArt = DB?.cable_compartment?.posts?.[h]?.[d] || DB?.cable_compartment?.posts?.[h]?.['600'];
-        if (cabPostArt) {
-          currentSections.mounting.push({ art: cabPostArt, name: getName(cabPostArt), qty: 1 });
-        }
-        const cabDoorArt = DB?.cable_compartment?.doors?.[h]?.[cableCompWidth];
-        if (cabDoorArt) {
-          currentSections.mounting.push({ art: cabDoorArt, name: getName(cabDoorArt), qty: 1 });
-        }
-      }
-
-      for (const item of tierMap.values()) {
-        currentSections.mounting.push(item);
-      }
-      for (const item of fbSideMap.values()) {
-        currentSections.mounting.push(item);
-      }
-    }
-
-    if (document.getElementById('chk-divider-shelf')?.checked) {
-      const shelfArt = DB?.divider_shelves?.[w]?.[d];
-      if (shelfArt) currentSections.mounting.push({ art: shelfArt, name: getName(shelfArt), qty: 1 });
-    }
-  }
-
-  // БЛОК 3: Цоколь
-  const isSeismicPlinth = (currentMode === 'pro') && document.getElementById('chk-seismic-plinth')?.checked && plinth === '100';
-  if (isSeismicPlinth) {
-    const cornerArt = DB?.seismic?.corners || '419802';
-    currentSections.plinth.push({ art: cornerArt, name: getName(cornerArt), qty: 1 });
-    const frontPlinth = DB?.seismic?.panels?.[w];
-    if (frontPlinth) {
-      currentSections.plinth.push({ art: frontPlinth, name: getName(frontPlinth) + ' (передняя + задняя)', qty: 1 });
-    }
-    if (hasSides) {
-      const sidePlinth = DB?.seismic?.panels?.[d];
-      if (sidePlinth) {
-        currentSections.plinth.push({ art: sidePlinth, name: getName(sidePlinth) + ' (боковые)', qty: 1 });
-      }
-    }
-  } else if (plinth !== '0') {
-    currentSections.plinth.push({ art: DB.plinth.corners[plinth], name: getName(DB.plinth.corners[plinth]), qty: 1 });
-    const frontPlinth = DB.plinth[`panels_${plinth}`][w];
-    if (frontPlinth) {
-      currentSections.plinth.push({ art: frontPlinth, name: getName(frontPlinth) + ' (передняя + задняя)', qty: 1 });
-    }
-    if (hasSides) {
-      const sidePlinth = DB.plinth[`panels_${plinth}`][d];
-      if (sidePlinth) {
-        currentSections.plinth.push({ art: sidePlinth, name: getName(sidePlinth) + ' (боковые)', qty: 1 });
-      }
-    }
-  }
-
-  // БЛОК 4: Аксессуары
-  currentSections.accessories.push({ art: DB.accessories.eyebolts, name: getName(DB.accessories.eyebolts), qty: 1 });
-
-  if (!hasSides && document.getElementById('chk-inter-transport')?.checked) {
-    const transpArt = DB?.inter_cabinet?.transport_brackets || '419773';
-    currentSections.accessories.push({ art: transpArt, name: getName(transpArt), qty: 1 });
-  }
-
-  if (currentMode === 'pro') {
-    if (h === '2000' && document.getElementById('chk-seismic-amp')?.checked) {
-      const ampArt = DB?.seismic?.amplifiers?.[d];
-      if (ampArt) currentSections.accessories.push({ art: ampArt, name: getName(ampArt), qty: 1 });
-    }
-
-    const cableEntry = document.getElementById('sel-cable-entry')?.value || 'standard';
-    if (cableEntry === 'brush') {
-      const brushArt = DB?.cable_and_service?.brush?.[w];
-      if (brushArt) currentSections.accessories.push({ art: brushArt, name: getName(brushArt), qty: 1 });
-    } else if (cableEntry === 'gland') {
-      const glandArt = DB?.cable_and_service?.gland_panel?.[w];
-      if (glandArt) currentSections.accessories.push({ art: glandArt, name: getName(glandArt), qty: 1 });
-      const glandCount = document.getElementById('sel-gland-type')?.value || '3';
-      const glandSetArt = DB?.glands?.[glandCount];
-      if (glandSetArt) currentSections.accessories.push({ art: glandSetArt, name: getName(glandSetArt), qty: 1 });
-    }
-
-    if (document.getElementById('chk-cable-tray')?.checked) {
-      const trayArt = DB?.cable_and_service?.tray?.[h];
-      if (trayArt) currentSections.accessories.push({ art: trayArt, name: getName(trayArt), qty: 1 });
-    }
-
-    if (document.getElementById('chk-emc-rail')?.checked) {
-      const emcArt = DB?.cable_and_service?.emc_rail?.[w];
-      if (emcArt) currentSections.accessories.push({ art: emcArt, name: getName(emcArt), qty: 1 });
-      const emcHolderArt = DB?.cable_and_service?.emc_holder || '419895';
-      currentSections.accessories.push({ art: emcHolderArt, name: getName(emcHolderArt), qty: 1 });
-    }
-
-    if (document.getElementById('chk-busbar-rails')?.checked) {
-      const railArt = DB?.busbar_support_rails?.[d] || DB?.busbar_support_rails?.rails?.[d];
-      if (railArt) currentSections.accessories.push({ art: railArt, name: getName(railArt), qty: 1 });
-      const holderArt = DB?.busbar_support_rails?.holder || '419875';
-      currentSections.accessories.push({ art: holderArt, name: getName(holderArt), qty: 1 });
-    }
-
-    if (document.getElementById('chk-pe-bus')?.checked) {
-      const peArt = '422611';
-      currentSections.accessories.push({ art: peArt, name: getName(peArt), qty: 1 });
-    }
-
-    if (document.getElementById('chk-ground-point')?.checked) {
-      const gndArt = '419874';
-      currentSections.accessories.push({ art: gndArt, name: getName(gndArt), qty: 1 });
-    }
-
-    const pocketType = document.getElementById('sel-doc-pocket')?.value || 'none';
-    if (pocketType === 'plastic') {
-      const pArt = DB?.cable_and_service?.pockets?.plastic || '419772';
-      currentSections.accessories.push({ art: pArt, name: getName(pArt), qty: 1 });
-    } else if (pocketType === 'metal') {
-      const pArt = DB?.cable_and_service?.pockets?.metal?.[w];
-      if (pArt) currentSections.accessories.push({ art: pArt, name: getName(pArt), qty: 1 });
-    }
-
-    if (document.getElementById('chk-handle')?.checked) {
-      const hArt = DB?.cable_and_service?.handle || '419796';
-      currentSections.accessories.push({ art: hArt, name: getName(hArt), qty: 1 });
-    }
-
-    if (document.getElementById('chk-limiter')?.checked) {
-      const limArt = DB?.cable_and_service?.limiter || '419767';
-      currentSections.accessories.push({ art: limArt, name: getName(limArt), qty: 1 });
-    }
-
-    if (document.getElementById('chk-door-rails')?.checked) {
-      const railArt = DB?.cable_and_service?.door_rails?.[w];
-      if (railArt) currentSections.accessories.push({ art: railArt, name: getName(railArt), qty: 1 });
-    }
-  }
-
-  resetMultiSelect();
-
-  const groups = [
-    { id: 'base', title: 'каркас', cls: 'block-base', items: currentSections.base },
-    { id: 'mounting', title: 'панели и плату', cls: 'block-mounting', items: currentSections.mounting },
-    { id: 'plinth', title: 'цоколь', cls: 'block-plinth', items: currentSections.plinth },
-    { id: 'accessories', title: 'аксессуары', cls: 'block-accessories', items: currentSections.accessories }
-  ];
-
-  let totalItems = 0;
-  let rowsHtml = '';
-
-  groups.forEach(group => {
-    if (!group.items.length) return;
-    totalItems += group.items.length;
-
-    group.items.forEach((item, index) => {
-      const isFirstInBlock = (index === 0);
-      const startClass = isFirstInBlock ? ' block-start' : '';
-
-      rowsHtml += `
-      <tr class="${group.cls}${startClass}">
-      <td>${item.name}</td>
-      <td><span class="art-badge">${item.art}</span></td>
-      <td class="qty-col${isFirstInBlock ? ' cell-with-actions' : ''}">
-      <span>${item.qty}</span>
-      ${isFirstInBlock ? `
-        <div class="block-actions">
-        <button type="button" class="btn-block-action btn-block-copy"
-        id="copy-btn-${group.id}"
-        title="Скопировать ${group.title}"
-        onclick="onBlockCopyClick('${group.id}', event)">
-        <i class="fa-regular fa-copy"></i>
-        </button>
-        <button type="button" class="btn-block-action btn-block-check"
-        id="check-btn-${group.id}"
-        title="Выбрать блок для копирования"
-        onclick="toggleBlockCheck('${group.id}')">
-        <i class="fa-solid fa-check check-icon"></i>
-        </button>
-        </div>
-        ` : ''}
-        </td>
-        </tr>
-        `;
-    });
-  });
-
-  tbody.innerHTML = rowsHtml;
-  document.getElementById('items-count').innerText = `Позиций: ${totalItems}`;
-  renderCabinetPreview();
-  updateStatusBar();
-}
 
 let selectedBlocks = new Set();
 
@@ -1749,6 +1255,203 @@ function fallbackCopy(text) {
     document.execCommand('copy');
   } catch (e) {}
   document.body.removeChild(ta);
+}
+
+function getConfig() {
+  const val = id => document.getElementById(id)?.value;
+  const checked = id => !!document.getElementById(id)?.checked;
+  const h = parseInt(val('sel-h')) || 2000;
+  const w = parseInt(val('sel-w')) || 800;
+  const d = parseInt(val('sel-d')) || 600;
+  const fbDepth = parseInt(val('sel-fb-depth')) || window.OptiboxBom.defaultFbDepth(d);
+  const lineup = val('sel-lineup') || 'single';
+  const hasSides = currentMode === 'basic' ? checked('chk-sides') : lineup !== 'middle';
+  return {
+    mode: currentMode,
+    h: h,
+    w: w,
+    d: d,
+    plinth: val('sel-plinth') || '100',
+    hasSides: hasSides,
+    lineup: lineup,
+    basicMounting: val('sel-basic-mounting') || 'mp',
+    railProfile: val('sel-rail-profile') || '49',
+    basicSideRailsQty: basicSideRailsQty,
+    basicCrossRailsQty: basicCrossRailsQty,
+    basicAcbShelf: checked('chk-basic-acb-shelf'),
+    interMp: checked('chk-inter-mp'),
+    interTransport: checked('chk-inter-transport'),
+    doorType: val('sel-door-type') || 'solid',
+    mountingType: val('sel-mounting-type') || 'mp_2mm',
+    compType: val('sel-comp-type') || 'perf',
+    acb: checked('chk-acb'),
+    acbHeight: parseInt(val('sel-acb-height')) || 600,
+    fbDepth: fbDepth,
+    cableWidth: parseInt(val('sel-cable-comp')) || 0,
+    mpTraverses: checked('chk-mp-traverses'),
+    seismicPlinth: checked('chk-seismic-plinth'),
+    seismicAmp: checked('chk-seismic-amp'),
+    dividerShelf: checked('chk-divider-shelf'),
+    cableEntry: val('sel-cable-entry') || 'standard',
+    glandType: val('sel-gland-type') || '3',
+    cableTray: checked('chk-cable-tray'),
+    emcRail: checked('chk-emc-rail'),
+    busbarRails: checked('chk-busbar-rails'),
+    peBus: checked('chk-pe-bus'),
+    groundPoint: checked('chk-ground-point'),
+    docPocket: val('sel-doc-pocket') || 'none',
+    handle: checked('chk-handle'),
+    limiter: checked('chk-limiter'),
+    doorRails: checked('chk-door-rails'),
+    tiers: modularTiers.map(t => ({ type: t.type, height: t.height }))
+  };
+}
+
+function render() {
+  if (!DB) return;
+  const config = getConfig();
+  const result = window.OptiboxBom.buildBom(config, DB);
+  currentSections = result.sections;
+  renderConfigAlert(result);
+  renderSpecTable(result);
+  renderCabinetPreview(config, result);
+  updateStatusBar(config, result);
+}
+
+function renderConfigAlert(result) {
+  const el = document.getElementById('config-alert');
+  if (!el) return;
+  const items = [];
+  (result.errors || []).forEach(text => items.push({ kind: 'error', text: text }));
+  (result.warnings || []).forEach(text => items.push({ kind: 'warning', text: text }));
+  if (!items.length) {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  el.style.display = 'block';
+  el.innerHTML = items.map(item => {
+    const icon = item.kind === 'error' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation';
+    return `<div class="config-alert__item config-alert__item--${item.kind}"><i class="fa-solid ${icon}"></i><span>${escapeHtml(item.text)}</span></div>`;
+  }).join('');
+}
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function renderSpecTable(result) {
+  const tbody = document.getElementById('spec-table-body');
+  const tableWrap = document.getElementById('spec-table-wrap');
+  const emptyEl = document.getElementById('spec-empty');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  const groups = [
+    { id: 'base', title: 'каркас', cls: 'block-base', items: result.sections.base },
+    { id: 'mounting', title: 'панели и плату', cls: 'block-mounting', items: result.sections.mounting },
+    { id: 'plinth', title: 'цоколь', cls: 'block-plinth', items: result.sections.plinth },
+    { id: 'accessories', title: 'аксессуары', cls: 'block-accessories', items: result.sections.accessories }
+  ];
+
+  let totalItems = 0;
+  let rowsHtml = '';
+  groups.forEach(group => {
+    if (!group.items.length) return;
+    totalItems += group.items.length;
+    group.items.forEach((item, index) => {
+      const isFirstInBlock = index === 0;
+      const startClass = isFirstInBlock ? ' block-start' : '';
+      rowsHtml += `
+      <tr class="${group.cls}${startClass}">
+        <td>${escapeHtml(item.name)}</td>
+        <td><span class="art-badge">${escapeHtml(item.art)}</span></td>
+        <td class="qty-col${isFirstInBlock ? ' cell-with-actions' : ''}">
+          <span>${item.qty}</span>
+          ${isFirstInBlock ? `
+            <div class="block-actions">
+              <button type="button" class="btn-block-action btn-block-copy"
+                id="copy-btn-${group.id}"
+                title="Скопировать ${group.title}"
+                onclick="onBlockCopyClick('${group.id}', event)">
+                <i class="fa-regular fa-copy"></i>
+              </button>
+              <button type="button" class="btn-block-action btn-block-check"
+                id="check-btn-${group.id}"
+                title="Выбрать блок для копирования"
+                onclick="toggleBlockCheck('${group.id}')">
+                <i class="fa-solid fa-check check-icon"></i>
+              </button>
+            </div>
+          ` : ''}
+        </td>
+      </tr>`;
+    });
+  });
+
+  tbody.innerHTML = rowsHtml;
+  const countEl = document.getElementById('items-count');
+  if (countEl) countEl.innerText = `Позиций: ${totalItems}`;
+
+  if (!totalItems) {
+    if (tableWrap) tableWrap.style.display = 'none';
+    if (emptyEl) {
+      emptyEl.style.display = 'block';
+      emptyEl.innerText = result.errors?.length
+        ? result.errors[0]
+        : `Типоразмер ${getConfig().h}x${getConfig().w}x${getConfig().d} отсутствует в каталоге OptiBox M`;
+    }
+  } else {
+    if (tableWrap) tableWrap.style.display = '';
+    if (emptyEl) emptyEl.style.display = 'none';
+  }
+  resetMultiSelect();
+}
+
+function updateStatusBar(config, result) {
+  const dimEl = document.getElementById('status-dim');
+  if (dimEl) {
+    const plinthStr = (config.plinth && config.plinth !== '0') ? ` (+${config.plinth})` : '';
+    dimEl.innerText = `${config.h}×${config.w}×${config.d}${plinthStr}`;
+  }
+
+  const heightEl = document.getElementById('status-height');
+  const modEl = document.getElementById('status-modules');
+  if (config.mode === 'pro') {
+    if (config.mountingType === 'modular') {
+      const cap = result.meta.capacity || {};
+      const usedH = modularTiers.reduce((acc, t) => acc + t.height, 0);
+      if (heightEl) heightEl.innerText = `${usedH} / ${cap.max ?? '—'} мм`;
+      const perRow = result.meta.effectiveWidth === 600 ? 24 : result.meta.effectiveWidth === 800 ? 35 : result.meta.effectiveWidth === 1000 ? 46 : 0;
+      const dinCount = modularTiers.filter(t => t.type === 'din150' || t.type === 'din200').length;
+      if (modEl) modEl.innerText = perRow ? `${dinCount * perRow} мод.` : '—';
+    } else if (config.mountingType === 'mp_2mm' || config.mountingType === 'mp_3mm') {
+      if (heightEl) heightEl.innerText = (config.mountingType === 'mp_3mm') ? 'МП 3 мм' : 'Сплошная МП';
+      if (modEl) modEl.innerText = '—';
+    } else {
+      if (heightEl) heightEl.innerText = 'Без монтажа';
+      if (modEl) modEl.innerText = '—';
+    }
+  } else {
+    if (config.basicMounting === 'mp') {
+      if (heightEl) heightEl.innerText = (config.w === 300) ? '—' : 'Сплошная МП';
+    } else if (config.basicMounting === 'rails') {
+      const desc = [];
+      if (config.basicAcbShelf) desc.push('Полка ACB');
+      if (config.basicSideRailsQty) desc.push(`${config.basicSideRailsQty} бок.`);
+      if (config.basicCrossRailsQty) desc.push(`${config.basicCrossRailsQty} попер.`);
+      if (desc.length) desc.push(`(${config.railProfile} мм)`);
+      if (heightEl) heightEl.innerText = desc.length ? desc.join(' ') : 'Рейки (0)';
+    } else {
+      if (heightEl) heightEl.innerText = 'Без монтажа';
+    }
+    if (modEl) modEl.innerText = '—';
+  }
 }
 
 window.onload = init;
