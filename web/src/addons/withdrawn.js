@@ -2,7 +2,7 @@
 (function () {
   let loaded = false;
   let withdrawnSet = null;   // Set нормализованных артикулов
-  let withdrawnIndex = null; // Map нормализованный→{ art, name }
+  let withdrawnIndex = null; // Map нормализованный→{ art, name, replace, replaceArt }
 
   
   async function ensureLoaded(normalizer) {
@@ -12,7 +12,7 @@
   // грузим как "static" → сначала IndexedDB, иначе fetch + кладём в кеш
   // Query string входит в ключ статического кеша IndexedDB —
   // меняй его при замене CSV, иначе старый файл останется у клиентов.
-  const rows = await App.dataLoader.loadCSV('keaz-old-products.csv?v=2026-12-03', { cachePolicy: 'static' });
+  const rows = await App.dataLoader.loadCSV('keaz-old-products.csv?v=2026-12-03-2', { cachePolicy: 'static' });
 
   const set = new Set();
   const map = new Map();
@@ -20,10 +20,17 @@
   for (const r of rows) {
     const artRaw  = (r && (r['Артикул'] ?? r['артикул'])) ?? '';
     const nameRaw = (r && (r['Наименование'] ?? r['наименование'])) ?? '';
+    const repRaw  = (r && (r['Замена'] ?? r['замена'])) ?? '';
+    const repArtRaw = (r && (r['АЗамена'] ?? r['азамена'])) ?? '';
     const artNorm = normalizer.normalizeForFuzzySearch(String(artRaw || ''));
     if (!artNorm) continue;
     set.add(artNorm);
-    map.set(artNorm, { art: String(artRaw || '').trim(), name: String(nameRaw || '').trim() });
+    map.set(artNorm, {
+      art: String(artRaw || '').trim(),
+      name: String(nameRaw || '').trim(),
+      replace: String(repRaw || '').trim(),
+      replaceArt: String(repArtRaw || '').trim()
+    });
   }
 
   withdrawnSet = set;
@@ -50,10 +57,21 @@
     return parts.length >= 2 && parts.every(p => /^\d{6}$/.test(p));
   }
 
+  function isExactArticleQuery(parts) {
+    return parts.length > 0 && parts.every(p => /^\d{6}$/.test(p));
+  }
+
   function markWithdrawn(filtered) {
     for (const it of filtered) {
-      // если уже помечен — не трогаем; иначе по Set
-      it.__withdrawn = it.__withdrawn || (withdrawnSet?.has(it.__article) || false);
+      if (!it) continue;
+      const meta = withdrawnIndex?.get(it.__article);
+      if (!meta) {
+        it.__withdrawn = it.__withdrawn || false;
+        continue;
+      }
+      it.__withdrawn = true;
+      if (!it.__replaceArt) it.__replaceArt = meta.replaceArt;
+      if (!it.__replaceName) it.__replaceName = meta.replace;
     }
   }
 
@@ -80,9 +98,22 @@
         __featHtml: '',
         __qty: 0,
         __qtyHint: null,
-        __withdrawn: true
+        __withdrawn: true,
+        __replaceArt: meta.replaceArt || '',
+        __replaceName: meta.replace || ''
       });
     }
+  }
+
+  // Для запроса из 6-значных артикулов показываем только точные совпадения:
+  // иначе к «103545» подмешивается похожий «357614».
+  function filterExact(app, parts) {
+    const wanted = new Set(parts);
+    const exact = app.filteredData.filter(it => wanted.has(it.__article));
+    if (!exact.length) return;
+    const order = new Map(parts.map((p, i) => [p, i]));
+    exact.sort((a, b) => (order.get(a.__article) ?? 0) - (order.get(b.__article) ?? 0));
+    app.filteredData = exact;
   }
 
   async function augment(app, rawQuery) {
@@ -97,18 +128,16 @@
 
     if (isMultiArticle(parts)) {
       addVirtualRows(app, [...new Set(parts)]);
-      // восстановим порядок ввода
-      const order = new Map(parts.map((a, i) => [a, i]));
-      app.filteredData.sort((a, b) => order.get(a.__article) - order.get(b.__article));
       markWithdrawn(app.filteredData);
+      filterExact(app, [...new Set(parts)]);
       return;
     }
 
     // Обычный режим с разрешённым артикулом — добиваем «чисто выведенные»
     addVirtualRows(app, numericSeq);
     markWithdrawn(app.filteredData);
+    if (isExactArticleQuery(parts)) filterExact(app, parts);
   }
 
   window.Withdrawn = { augment };
 })();
-

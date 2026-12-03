@@ -56,6 +56,13 @@ export class TableRenderer {
         ? artSafe
         : this._highlightText(artSafe, highlightTokens);
 
+    const isWithdrawn = item.__withdrawn === true;
+    const replaceArt = String(item.__replaceArt || '').trim();
+    const replaceName = String(item.__replaceName || '').trim();
+    const replaceHtml = isWithdrawn && (replaceArt || replaceName)
+      ? `<div class="withdrawn-replace">Замена:${replaceArt ? ` <span class="withdrawn-replace-art">${escapeHTML(replaceArt)}</span>` : ''}${replaceArt && replaceName ? ' —' : ''}${replaceName ? ` ${escapeHTML(replaceName)}` : ''}</div>`
+      : '';
+
     const docs = item.__docs || [];
     const docsHtml = this._renderDocs(docs, item);
 
@@ -73,7 +80,7 @@ export class TableRenderer {
             data-name="${escapeHTML(item['Наименование'] || '')}"
             data-sku="${escapeHTML(item['Артикул'] || '')}"
             title="ЛКМ — ${window.CopyMode?.isOn && window.CopyMode.isOn() ? 'добавить/убрать из списка' : 'скопировать'}">
-          ${nameHtml}<span class="copy-badge" style="display:none">в списке</span>
+          ${nameHtml}${replaceHtml}<span class="copy-badge" style="display:none">в списке</span>
         </td>
         <td>${artHtml}</td>
         <td class="text-price">
@@ -88,22 +95,26 @@ export class TableRenderer {
   }
 
   _renderPrice(item) {
+    // Для выведенной позиции не показываем расчёт срока —
+    // только статичный бейдж (клик по нему не должен открывать price-menu).
+    if (item.__withdrawn === true) {
+      const replaceArt = String(item.__replaceArt || '').trim();
+      const replaceName = String(item.__replaceName || '').trim();
+      const hint = replaceArt
+        ? `Выведен из ассортимента. Замена: ${replaceArt}${replaceName ? ` — ${replaceName}` : ''}`
+        : 'Выведен из ассортимента';
+      return `<span class="price-tag is-withdrawn" title="${escapeHTML(hint)}">Выведен</span>`;
+    }
+
     const q = item.__qty || 0;
     const inStock = q > 0;
-    const isWithdrawn = item.__withdrawn === true;
 
-    const hint = isWithdrawn
-      ? 'Выведен из ассортимента'
-      : inStock
-        ? `В наличии ${q} ${pluralRu(q)}`
-        : 'Нет в наличии';
+    const hint = inStock
+      ? `В наличии ${q} ${pluralRu(q)}`
+      : 'Нет в наличии';
 
-    const priceText = isWithdrawn ? 'Выведен' : item.__price;
-    const priceClass = isWithdrawn
-      ? 'is-withdrawn'
-      : inStock
-        ? 'is-stock'
-        : 'is-empty';
+    const priceText = item.__price;
+    const priceClass = inStock ? 'is-stock' : 'is-empty';
 
     const dropdownId = `dd-${Math.random().toString(36).substring(2, 9)}`;
 

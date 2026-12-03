@@ -1445,6 +1445,19 @@ td.copyable .copy-badge {
   font-weight: 600;
 }
 
+/* Замена у выведенной позиции — мелкая строка под наименованием */
+.withdrawn-replace {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+
+.withdrawn-replace-art {
+  color: #8a1f1f;
+  font-weight: 600;
+}
+
 /* Кружок "i" в цене — чуть выровнять по оптической оси */
 .text-price .info-circle {
   position: relative;
@@ -3055,6 +3068,14 @@ html[data-color-scheme="dark"] .theme-icon--moon {
   background: rgba(229, 46, 46, 0.14);
   color: #ff9a9d;
   border-color: rgba(229, 46, 46, 0.3);
+}
+
+[data-theme="dark"] .withdrawn-replace {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+[data-theme="dark"] .withdrawn-replace-art {
+  color: #ff9a9d;
 }
 
 [data-theme="dark"] td.copyable .copy-badge {
