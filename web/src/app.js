@@ -3,7 +3,7 @@ import { DataLoader } from './modules/core/DataLoader.js';
 import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.2.1';
 import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.3.2';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
-import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.2.2';
+import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.3.3';
 import { AvailabilityService } from './addons/AvailabilityService.js';
 import { debounce, pluralRu } from './modules/utils/helpers.js';
 import { DbLoader } from './modules/utils/db_loader.js';

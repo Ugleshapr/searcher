@@ -20,6 +20,8 @@ export function initAppVersionGuard(appVersion) {
   started = true;
   currentVersion = String(appVersion || '').trim();
 
+  stripCacheBuster();
+
   restorePendingState();
 
   // Проверяем после старта: если HTML пришёл из старого кеша,
@@ -99,7 +101,28 @@ function reloadNow() {
   if (targetVersion) {
     sessionStorage.setItem(RELOADED_FOR_KEY, targetVersion);
   }
+  // GitHub Pages отдаёт index.html с max-age=600, поэтому обычный reload
+  // может вернуть старую страницу. Одноразовый параметр обходит кэш.
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('_v', targetVersion || String(Date.now()));
+    window.location.replace(url.toString());
+    return;
+  } catch (err) {
+    console.warn('[APP VERSION CHECK] cache-bust reload failed', err);
+  }
   window.location.reload();
+}
+
+function stripCacheBuster() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('_v')) return;
+    url.searchParams.delete('_v');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  } catch (err) {
+    console.warn('[APP VERSION CHECK] cache-buster cleanup failed', err);
+  }
 }
 
 function showOverlay() {
