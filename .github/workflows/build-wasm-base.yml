@@ -95,12 +95,20 @@ jobs:
         run: |
           python automation/run_pipeline.py
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Regenerate OptiBox prices
+        run: node automation/optibox/extract_prices.mjs --write
+
       - name: Commit and push if database changed
         id: commit_step
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add base.bin.br web/base.bin.br web/version.json web/src/addons/products_spec*
+          git add base.bin.br web/base.bin.br web/version.json web/src/addons/products_spec* web/OptiBoxM/prices.json
           if git diff --cached --quiet; then
             echo "База данных без изменений."
             echo "changed=false" >> $GITHUB_OUTPUT
