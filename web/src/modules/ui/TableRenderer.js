@@ -73,13 +73,23 @@ export class TableRenderer {
     if (featHint) this._featHints.set(hintId, featHint);
 
     const infoBtn = this._renderInfoBtn(item, hintId);
+    const copyReplaceSku = isWithdrawn ? replaceArt : '';
+    const copyReplaceName = isWithdrawn ? replaceName : '';
+    const copyTitle =
+      window.CopyMode?.isOn && window.CopyMode.isOn()
+        ? 'добавить/убрать из списка'
+        : copyReplaceSku
+          ? 'скопировать замену'
+          : 'скопировать';
 
     return `
       <tr data-sku="${escapeHTML(item['Артикул'] || '')}">
         <td class="copyable"
             data-name="${escapeHTML(item['Наименование'] || '')}"
             data-sku="${escapeHTML(item['Артикул'] || '')}"
-            title="ЛКМ — ${window.CopyMode?.isOn && window.CopyMode.isOn() ? 'добавить/убрать из списка' : 'скопировать'}">
+            data-replace-name="${escapeHTML(copyReplaceName)}"
+            data-replace-sku="${escapeHTML(copyReplaceSku)}"
+            title="ЛКМ — ${copyTitle}">
           ${nameHtml}${replaceHtml}<span class="copy-badge" style="display:none">в списке</span>
         </td>
         <td>${artHtml}</td>

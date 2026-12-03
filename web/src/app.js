@@ -1,7 +1,7 @@
 import { Normalizer } from './modules/core/Normalizer.js?v=V2.2.1';
 import { DataLoader } from './modules/core/DataLoader.js';
 import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.2.1';
-import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.3.2';
+import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.3.4';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
 import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.3.3';
 import { AvailabilityService } from './addons/AvailabilityService.js';
@@ -154,8 +154,13 @@ class PriceListSearchApp {
     const badge = document.getElementById('baseDateText');
     if (status.status === 'ready') {
       if (badge && status.version) {
-        badge.textContent = `База: ${status.version.date}`;
-        badge.parentElement?.setAttribute('title', `Версия базы: ${status.version.version} (сборка ${status.version.date} ${status.version.time || ''})`);
+        const v = status.version || {};
+        const buildDate = [v.date, v.time].filter(Boolean).join(' ');
+        badge.textContent = `База: ${v.date || ''}`;
+        badge.parentElement?.setAttribute(
+          'title',
+          `Сборка базы: ${buildDate || '—'} · версия ${v.version || '—'}`
+        );
       }
       this.showSearchSection();
       this._setGlobalLoader(false);
@@ -441,8 +446,15 @@ class PriceListSearchApp {
         return;
       }
 
-      const rawName = (cell.getAttribute('data-name') || '').trim();
-      const article = (cell.getAttribute('data-sku') || '').trim();
+      let rawName = (cell.getAttribute('data-name') || '').trim();
+      let article = (cell.getAttribute('data-sku') || '').trim();
+      // У выведенной позиции с заменой копируем замену, а не исходный артикул.
+      const replaceSku = (cell.getAttribute('data-replace-sku') || '').trim();
+      const replaceName = (cell.getAttribute('data-replace-name') || '').trim();
+      if (replaceSku) {
+        article = replaceSku;
+        rawName = replaceName || replaceSku;
+      }
 
       if (!article) return;
 
@@ -460,7 +472,7 @@ class PriceListSearchApp {
       try {
         await navigator.clipboard.writeText(tsv);
         const prev = cell.getAttribute('title') || '';
-        cell.setAttribute('title', 'Скопировано');
+        cell.setAttribute('title', replaceSku ? 'Замена скопирована' : 'Скопировано');
         setTimeout(() => cell.setAttribute('title', prev), 800);
       } catch (err) {
         console.warn('Clipboard error:', err);

@@ -18,6 +18,17 @@
     return `${sku}|||${name}`;
   }
 
+  // Для выведенной позиции с заменой в список попадает замена, а не исходник.
+  function cellCopyData(cell) {
+    const replaceSku = (cell.getAttribute('data-replace-sku') || '').trim();
+    const replaceName = (cell.getAttribute('data-replace-name') || '').trim();
+    if (replaceSku) return { sku: replaceSku, name: replaceName || replaceSku };
+    return {
+      sku: (cell.getAttribute('data-sku') || '').trim(),
+      name: (cell.getAttribute('data-name') || '').trim(),
+    };
+  }
+
   function isOn() {
     return !!(els.switch && els.switch.checked);
   }
@@ -70,8 +81,7 @@ function updatePanel() {
 
   function toggleFromCell(cell) {
     if (!isOn()) return;  // защита: вне режима COPY ничего не делаем
-    const sku = (cell.getAttribute('data-sku') || '').trim();
-    const name = (cell.getAttribute('data-name') || '').trim();
+    const { sku, name } = cellCopyData(cell);
     if (!sku || !name) return;
 
     const k = keyOf(sku, name);
@@ -88,8 +98,7 @@ function updatePanel() {
   function markCell(cell) {
     const tr = cell.closest('tr');
     if (!tr) return;
-    const sku = (cell.getAttribute('data-sku') || '').trim();
-    const name = (cell.getAttribute('data-name') || '').trim();
+    const { sku, name } = cellCopyData(cell);
     const inList = selected.has(keyOf(sku, name));
 
     tr.classList.toggle('copy-selected', inList);
@@ -220,7 +229,10 @@ function updatePanel() {
     selected.delete(key);
 
     // снять подсветку в таблице, если элемент виден
-    const cell = document.querySelector(`td.copyable[data-sku="${cssEscape(sku)}"][data-name="${cssEscape(name)}"]`);
+    const cell = Array.from(document.querySelectorAll('td.copyable[data-sku]')).find(c => {
+      const d = cellCopyData(c);
+      return d.sku === sku && d.name === name;
+    });
     if (cell) markCell(cell);
 
     updatePanel();
@@ -253,8 +265,7 @@ function selectAllVisible(max = 200) {
   // Берём только то, что реально отрисовано в таблице сейчас
   const cells = Array.from(document.querySelectorAll('#resultsBody td.copyable[data-sku][data-name]')).slice(0, max);
   for (const cell of cells) {
-    const sku  = (cell.getAttribute('data-sku')  || '').trim();
-    const name = (cell.getAttribute('data-name') || '').trim();
+    const { sku, name } = cellCopyData(cell);
     if (!sku || !name) continue;
     selected.set(keyOf(sku, name), { sku, name });
     markCell(cell);
