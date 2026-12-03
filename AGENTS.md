@@ -8,7 +8,9 @@ KEAZ product search: Rust/WASM search engine + static web app + Python data pipe
 crates/search-core/   # Rust search library; builds to WASM cdylib
 crates/search-packer/ # CLI that packs base.csv → base.bin(.br)
 web/                  # Static web app (index.html, src/app.js, worker.js, pkg/)
-web/OptiBoxM/         # Configurator: data.json + pure bom.js + preview/app
+web/OptiBoxM/         # Configurator: data.json/prices.json + bom.js + export.js + UI
+web/OptiBoxM/         # Lineup, per-cabinet specs, XLSX, ACB service, sectioning MVP
+automation/optibox/   # XLSX source + data/prices checks for OptiBox
 automation/           # Python pipeline that rebuilds base.csv/base.bin.br/tests/
 tests/                # queries.json + comparison harnesses
 ```
@@ -22,7 +24,7 @@ tests/                # queries.json + comparison harnesses
 - `legacy/main`, `legacy/dev` — archived legacy JS app; not deployed.
 - `rust-wasm` — archived pre-promotion branch; kept temporarily for rollback. Its CI workflows are removed: never build data from this branch.
 
-`.github/workflows/deploy-pages.yml` publishes `main:web/` at the site root and `dev:web/` at `/dev`. The dev preview always receives the production database (`base.bin.br`, `version.json`, `products_spec*`) at deploy time. `/wasm/` is a temporary redirect to `/`.
+`.github/workflows/deploy-pages.yml` publishes `main:web/` at the site root and `dev:web/` at `/dev`. The dev preview always receives the production database (`base.bin.br`, `version.json`, `products_spec*`) at deploy time. `/wasm/` is a temporary redirect to `/`. OptiBox M lives at `/OptiBoxM/` (and `/dev/OptiBoxM/` in preview); its `data.json` and `prices.json` are committed per branch, so a dev preview can lag behind `main` until the branch is synced.
 
 `.github/workflows/build-wasm-base.yml` runs on `main`, rebuilds the database, commits `base.bin.br`, `web/base.bin.br`, `web/version.json`, `web/src/addons/products_spec*`, then triggers Pages deploy. (`base.csv` is gitignored and not committed.)
 
@@ -81,7 +83,12 @@ python automation/run_pipeline.py
 
 Pipeline order: download `keaz_import.zip` → `enrich_and_filter.py` (URL normalization + params) → `make_base_auto.py` (docs type filter + `base.csv`) → `search-packer` → `process_specs.py` → cleanup.
 
-OptiBox data is checked separately: `python3 automation/optibox/build_data.py --check` (source: `automation/optibox/source/optibox-m-2026.xlsx`). Prices come from the current `web/base.bin.br` into `web/OptiBoxM/prices.json`: `node automation/optibox/extract_prices.mjs --check`. `base.csv` is legacy and is not used.
+OptiBox data is separate from the main `base.csv` pipeline:
+
+- `python3 automation/optibox/build_data.py --check` validates `web/OptiBoxM/data.json` against `automation/optibox/source/optibox-m-2026.xlsx` (articles, 114 frames, maps, external front panels).
+- `node automation/optibox/extract_prices.mjs --check` validates `web/OptiBoxM/prices.json` against the current `web/base.bin.br` (Rust/WASM).
+- `build-wasm-base.yml` runs `extract_prices.mjs --write` and commits `prices.json` after a base rebuild.
+- `base.csv` is legacy and is not used for OptiBox.
 
 Document type filtering is defined once in `automation/enrichment_config.json` → `files_filtering.include_patterns` and applied only by `make_base_auto.py` via `automation/doc_filter.py`. `enrich_and_filter.py` no longer filters by document type; it only applies `delete_urls`/`url_replacements`. The unified list includes `ПС` as a standalone token and `инструкция`; certificates are limited to `сертификат ТР ТС` to preserve the previous actual output.
 
@@ -138,6 +145,17 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 
 `web/src/modules/utils/config.js` contains `__API_KEY_PLACEHOLDER__`; CI replaces it with `secrets.KEAZ_API_HASH`. Local tests of the availability API will fail unless you provide a real hash.
 
+## OptiBox M
+
+- UI: `web/OptiBoxM/index.html`, `app.js`, `preview.js`, `style.css`, `export.js`.
+- Data: `data.json` (single source; `data.js` is deleted) and `prices.json` (generated from `base.bin.br`).
+- BOM: `bom.js` (`buildBom`, `validateConfig`, `getTierCapacity`), no DOM reads.
+- Lineup: `lineupCabinets` in `app.js`; max 5 cabinets; localStorage key `plOptiboxLineup`; multi-cabinet forces Pro mode; spec scopes `per-cabinet` (default), `merged`, `active`.
+- Export: `export.js` writes minimal XLSX with a summary sheet and one sheet per cabinet; prices are only in XLSX, not in the UI.
+- Sectioning: `1/2a/2b/3a/3b/4a/4b`; 4a/4b and whole-cabinet two-sided service are Safe MVP warnings/checklists, not automatic BOM.
+- Tests: `node --test tests/test_optibox_bom.mjs tests/test_optibox_data.mjs tests/test_optibox_export.mjs`.
+- Data/prices checks: `python3 automation/optibox/build_data.py --check` and `node automation/optibox/extract_prices.mjs --check`.
+
 ## Testing quirks
 
 - **Rust tests:** `cargo test -p search-core` (7 tests, passes). `.github/workflows/rust.yml` runs the same tests plus a `wasm32-unknown-unknown` build on `main`/`dev`. `cargo test --workspace` still fails due to stale benchmark binaries.
@@ -151,7 +169,7 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 
 ## Generated artifacts & `.gitignore`
 
-Tracked generated files: `base.bin.br`, `web/base.bin.br`, `web/version.json`, `web/pkg/*`, `web/src/addons/products_spec*`.
+Tracked generated files: `base.bin.br`, `web/base.bin.br`, `web/version.json`, `web/pkg/*`, `web/src/addons/products_spec*`, `web/OptiBoxM/prices.json`.
 
 Ignored: `target/`, `*.bin`, `*.bin.gz`, `base.csv`, `tests/results_*.json`, `__pycache__/`, `*.pyc`, `*.log`.
 
