@@ -100,6 +100,8 @@
       compType: c.compType === 'blind' ? 'blind' : 'perf',
       acb: !!c.acb,
       acbHeight: Number(c.acbHeight) === 450 ? 450 : 600,
+      serviceSide: c.serviceSide === 'both' ? 'both' : 'front',
+      serviceCable: Number(c.serviceCable) || (c.serviceSide === 'both' ? 600 : 400),
       fbDepth: Number(c.fbDepth) || defaultFbDepth(d),
       cableWidth: Number(c.cableWidth) || 0,
       mpTraverses: !!c.mpTraverses,
@@ -367,6 +369,23 @@
         }
         // Полка/зонирование ACB требуют комплект поперечных реек.
         add('mounting', db.cross_rails?.[c.d], 2);
+
+        // Ограждение отсека ACB для одностороннего/двустороннего обслуживания.
+        if (c.serviceSide === 'both') {
+          const guard = db.internal_mounting?.acb?.guards_two?.[[acbH, c.w, 400, c.serviceCable].join('|')];
+          if (guard) {
+            add('mounting', guard);
+          } else {
+            warnings.push('Для двустороннего обслуживания ACB нет комплекта ограждения под выбранные габариты.');
+          }
+        } else {
+          const guard = db.internal_mounting?.acb?.guards_one?.[[acbH, c.w, c.d, c.serviceCable].join('|')];
+          if (guard) {
+            add('mounting', guard);
+          } else {
+            warnings.push('Для одностороннего обслуживания ACB нет комплекта ограждения под выбранные габариты.');
+          }
+        }
       }
 
       if (c.mountingType === 'mp_2mm' || c.mountingType === 'mp_3mm') {

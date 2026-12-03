@@ -237,6 +237,38 @@ test('линейка: одиночный — одна боковина, без �
   assert.equal(qty(result, '419725'), 0);
 });
 
+test('ACB: одностороннее обслуживание добавляет комплект ограждения', () => {
+  const result = buildBom(cfg({
+    mode: 'pro',
+    mountingType: 'modular',
+    w: 800,
+    d: 600,
+    fbDepth: 400,
+    acb: true,
+    acbHeight: 600,
+    cableWidth: 400,
+    serviceSide: 'front',
+    tiers: [{ type: 'acb', height: 600 }]
+  }), db);
+  assert.ok(arts(result, 'mounting').includes('420021'), 'ограждение ACB 600x800x600+400');
+});
+
+test('ACB: двустороннее обслуживание добавляет комплект ограждения', () => {
+  const result = buildBom(cfg({
+    mode: 'pro',
+    mountingType: 'modular',
+    w: 800,
+    d: 600,
+    fbDepth: 400,
+    acb: true,
+    acbHeight: 600,
+    serviceSide: 'both',
+    serviceCable: 600,
+    tiers: [{ type: 'acb', height: 600 }]
+  }), db);
+  assert.ok(arts(result, 'mounting').includes('420039'), 'ограждение ACB 2-ст. 600x800x400+600');
+});
+
 test('кабельный отсек 600 при ширине 1000 оставляет 400 мм', () => {
   const result = buildBom(cfg({
     mode: 'pro',

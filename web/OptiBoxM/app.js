@@ -45,8 +45,48 @@ async function init() {
   updateDimensions();
   updateFbDepthOptions();
   updateCableCompartmentOptions();
+  updateServiceCableOptions();
   updateLineupVisibility();
+  lineupCabinets = [captureCabinetConfig()];
+  activeCabinetIndex = 0;
+  syncLineupPositions();
+  syncFormPosition();
+  initAccordions();
   render();
+}
+
+function updateServiceCableOptions() {
+  const side = document.getElementById('sel-service-side')?.value || 'front';
+  const sel = document.getElementById('sel-service-cable');
+  if (!sel) return;
+  const current = parseInt(sel.value) || 400;
+  const allowed = side === 'both' ? [600, 800] : [400, 600];
+  sel.innerHTML = allowed.map(v => `<option value="${v}">${v} мм</option>`).join('');
+  sel.value = String(allowed.includes(current) ? current : allowed[0]);
+}
+
+function onServiceSideChange() {
+  updateServiceCableOptions();
+  render();
+}
+
+function initAccordions() {
+  document.querySelectorAll('.accordion-header').forEach(header => {
+    header.tabIndex = 0;
+    header.setAttribute('role', 'button');
+    const item = header.closest('.accordion-item');
+    header.setAttribute('aria-expanded', item && item.classList.contains('open') ? 'true' : 'false');
+    header.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        toggleAccordion(header);
+        header.setAttribute('aria-expanded', item && item.classList.contains('open') ? 'true' : 'false');
+      }
+    });
+    header.addEventListener('click', () => {
+      header.setAttribute('aria-expanded', item && item.classList.contains('open') ? 'true' : 'false');
+    });
+  });
 }
 
 function onWidthChange() {
@@ -132,8 +172,13 @@ var previewMode = 'front';
 var basicSideRailsQty = 4;
 var basicCrossRailsQty = 2;
 
-function setMode(mode) {
-  if (currentMode === mode) return;
+let lineupCabinets = [];
+let activeCabinetIndex = 0;
+let nextCabinetId = 1;
+let lineupDragIndex = null;
+let applyingCabinet = false;
+
+function applyModeUI(mode) {
   currentMode = mode;
 
   document.getElementById('btn-mode-basic').classList.toggle('active', mode === 'basic');
@@ -146,16 +191,21 @@ function setMode(mode) {
 
   if (mode === 'pro') {
     if (wrapBasicMount) wrapBasicMount.style.display = 'none';
-    proAccs.style.display = 'flex';
+    if (proAccs) proAccs.style.display = 'flex';
   } else {
     if (wrapBasicMount) wrapBasicMount.style.display = 'block';
     if (subBasicRails) {
       subBasicRails.style.display = (selBasicMount && selBasicMount.value === 'rails') ? 'block' : 'none';
     }
-    proAccs.style.display = 'none';
+    if (proAccs) proAccs.style.display = 'none';
   }
 
   updateLineupVisibility();
+}
+
+function setMode(mode) {
+  if (currentMode === mode) return;
+  applyModeUI(mode);
   updateProOptionsAvailability();
   render();
 }
@@ -165,10 +215,20 @@ function updateLineupVisibility() {
   const wrap = document.getElementById('wrap-lineup');
   const lblSides = document.getElementById('lbl-sides');
   const sub = document.getElementById('sub-inter-cabinet');
-  const lineup = document.getElementById('sel-lineup')?.value || 'single';
+  const lineupEl = document.getElementById('sel-lineup');
+  const lineup = lineupEl?.value || 'single';
   const sides = document.getElementById('chk-sides');
   if (wrap) wrap.style.display = isPro ? 'block' : 'none';
   if (lblSides) lblSides.style.display = isPro ? 'none' : 'flex';
+  if (sides) {
+    const auto = !isPro && lineupCabinets.length > 1;
+    sides.disabled = auto;
+    sides.title = auto ? 'Положение определяется порядком в сборке' : '';
+  }
+  if (lineupEl) {
+    lineupEl.disabled = true;
+    lineupEl.title = 'Положение определяется порядком в сборке';
+  }
   if (sub) {
     if (isPro) sub.style.display = lineup === 'single' ? 'none' : 'block';
     else sub.style.display = (sides && !sides.checked) ? 'block' : 'none';
@@ -1286,6 +1346,8 @@ function getConfig() {
     compType: val('sel-comp-type') || 'perf',
     acb: checked('chk-acb'),
     acbHeight: parseInt(val('sel-acb-height')) || 600,
+    serviceSide: val('sel-service-side') || 'front',
+    serviceCable: parseInt(val('sel-service-cable')) || 400,
     fbDepth: fbDepth,
     cableWidth: parseInt(val('sel-cable-comp')) || 0,
     mpTraverses: checked('chk-mp-traverses'),
@@ -1309,13 +1371,32 @@ function getConfig() {
 
 function render() {
   if (!DB) return;
+
+  if (!applyingCabinet) {
+    if (!lineupCabinets.length) {
+      lineupCabinets = [captureCabinetConfig()];
+      activeCabinetIndex = 0;
+    } else {
+      lineupCabinets[activeCabinetIndex] = captureCabinetConfig();
+    }
+    syncLineupPositions();
+    syncFormPosition();
+  }
+
   const config = getConfig();
   const result = window.OptiboxBom.buildBom(config, DB);
+  const specLabel = document.getElementById('spec-cabinet-label');
+  if (specLabel) {
+    specLabel.innerText = lineupCabinets.length > 1
+      ? `Шкаф #${activeCabinetIndex + 1} · ${positionLabel(lineupCabinets[activeCabinetIndex]?.lineup)}`
+      : '';
+  }
   currentSections = result.sections;
   renderConfigAlert(result);
   renderSpecTable(result);
   renderCabinetPreview(config, result);
   updateStatusBar(config, result);
+  renderLineup();
 }
 
 function renderConfigAlert(result) {
@@ -1452,6 +1533,283 @@ function updateStatusBar(config, result) {
     }
     if (modEl) modEl.innerText = '—';
   }
+}
+
+
+function captureCabinetConfig() {
+  const config = getConfig();
+  config.tiers = modularTiers.map(t => ({ ...t }));
+  const existing = lineupCabinets[activeCabinetIndex];
+  config.id = existing?.id || 'cab-' + (nextCabinetId++);
+  config.name = existing?.name || 'Шкаф ' + (lineupCabinets.length + 1);
+  return config;
+}
+
+function saveActiveCabinet() {
+  if (!lineupCabinets.length) {
+    lineupCabinets = [captureCabinetConfig()];
+    activeCabinetIndex = 0;
+    return;
+  }
+  lineupCabinets[activeCabinetIndex] = captureCabinetConfig();
+}
+
+function syncLineupPositions() {
+  const n = lineupCabinets.length;
+  lineupCabinets.forEach((cabinet, index) => {
+    cabinet.name = 'Шкаф ' + (index + 1);
+    if (n === 1) {
+      cabinet.lineup = 'single';
+      if (cabinet.mode === 'pro') cabinet.hasSides = true;
+    } else {
+      cabinet.lineup = index === 0 ? 'left' : index === n - 1 ? 'right' : 'middle';
+      cabinet.hasSides = cabinet.lineup !== 'middle';
+    }
+  });
+}
+
+function syncFormPosition() {
+  const cabinet = lineupCabinets[activeCabinetIndex];
+  if (!cabinet) return;
+  const lineup = document.getElementById('sel-lineup');
+  if (lineup) lineup.value = cabinet.lineup || 'single';
+  const sides = document.getElementById('chk-sides');
+  if (sides) sides.checked = cabinet.hasSides !== false;
+}
+
+function positionLabel(lineup) {
+  return { single: 'Одиночный', left: 'Левый', middle: 'Средний', right: 'Правый' }[lineup] || 'Одиночный';
+}
+
+function cabinetThumb(cabinet) {
+  const h = Math.max(Number(cabinet.h) || 2000, 1);
+  const w = Math.max(Number(cabinet.w) || 800, 1);
+  const plinth = Math.max(Number(cabinet.plinth) || 0, 0);
+  const total = h + plinth;
+  const tiers = (cabinet.tiers || []).filter(t => t.type !== 'acb');
+  const door = cabinet.mode === 'pro' ? (cabinet.doorType || 'solid') : 'solid';
+  const isExternal = door === 'front_panels' || door === 'sectional';
+  const isDouble = door === 'double' || w === 1200;
+
+  let parts = `<rect x="2" y="2" width="${w - 4}" height="${total - 4}" rx="3" fill="#f8fafc" stroke="#64748b" stroke-width="7"/>`;
+  if (plinth > 0) {
+    parts += `<rect x="2" y="${h}" width="${w - 4}" height="${plinth}" fill="#334155" stroke="#1e293b" stroke-width="4"/>`;
+  }
+  if (door === 'none') {
+    parts += `<rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="16,10"/>`;
+  } else if (isDouble) {
+    parts += `<rect x="10" y="10" width="${w / 2 - 12}" height="${h - 20}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/>`;
+    parts += `<rect x="${w / 2 + 2}" y="10" width="${w / 2 - 12}" height="${h - 20}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/>`;
+    parts += `<line x1="${w / 2}" y1="10" x2="${w / 2}" y2="${h - 10}" stroke="#64748b" stroke-width="5"/>`;
+  } else if (door === 'glass' || door === 'part_glass') {
+    parts += `<rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/>`;
+    parts += `<rect x="${w * 0.18}" y="${h * 0.12}" width="${w * 0.64}" height="${h * (door === 'glass' ? 0.72 : 0.28)}" fill="#1e293b" fill-opacity="0.7" stroke="#475569" stroke-width="4"/>`;
+  } else {
+    parts += `<rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/>`;
+  }
+
+  if (isExternal) {
+    for (let y = h * 0.15; y < h * 0.9; y += h * 0.18) {
+      parts += `<line x1="18" y1="${y}" x2="${w - 18}" y2="${y}" stroke="#94a3b8" stroke-width="3"/>`;
+    }
+  }
+
+  const tierSum = tiers.reduce((sum, t) => sum + (Number(t.height) || 0), 0);
+  if (cabinet.mode === 'pro' && cabinet.mountingType === 'modular' && tierSum > 0) {
+    const start = h * 0.12;
+    const usable = h * 0.72;
+    let y = start;
+    tiers.forEach((tier, index) => {
+      const th = Math.max((Number(tier.height) || 0) / tierSum * usable, 4);
+      parts += `<rect x="16" y="${y}" width="${w - 32}" height="${th}" fill="${index % 2 ? '#dbeafe' : '#e2e8f0'}" fill-opacity="0.75" stroke="#94a3b8" stroke-width="2"/>`;
+      y += th;
+    });
+  }
+
+  return `<svg viewBox="0 0 ${w} ${total}" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">${parts}</svg>`;
+}
+
+function renderLineup() {
+  const strip = document.getElementById('lineup-strip');
+  const count = document.getElementById('lineup-count');
+  if (!strip) return;
+  if (count) {
+    const n = lineupCabinets.length;
+    const word = n % 10 === 1 && n % 100 !== 11 ? 'шкаф' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'шкафа' : 'шкафов');
+    count.innerText = `${n} ${word}`;
+  }
+  strip.innerHTML = lineupCabinets.map((cabinet, index) => `
+    <div class="lineup-item ${index === activeCabinetIndex ? 'is-active' : ''}"
+      draggable="true"
+      tabindex="0"
+      role="button"
+      aria-label="Шкаф ${index + 1}, ${positionLabel(cabinet.lineup)}"
+      title="${escapeHtml(cabinet.name || ('Шкаф ' + (index + 1)))}"
+      onclick="activateCabinet(${index})"
+      onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activateCabinet(${index}); }"
+      ondragstart="onLineupDragStart(event, ${index})"
+      ondragover="onLineupDragOver(event)"
+      ondrop="onLineupDrop(event, ${index})"
+      ondragend="onLineupDragEnd(event)">
+      <div class="lineup-item__top">
+        <span>#${index + 1}</span>
+        ${lineupCabinets.length > 1 ? `<button type="button" class="lineup-item__remove" title="Удалить шкаф" aria-label="Удалить шкаф ${index + 1}" onclick="removeCabinet(event, ${index})">×</button>` : ''}
+      </div>
+      <div class="lineup-thumb">${cabinetThumb(cabinet)}</div>
+      <div class="lineup-meta">${cabinet.h}×${cabinet.w}×${cabinet.d}</div>
+      <div class="lineup-pos">${positionLabel(cabinet.lineup)}</div>
+    </div>
+  `).join('') + `
+    <button type="button" class="lineup-add" onclick="addCabinet()" title="Добавить шкаф в сборку" aria-label="Добавить шкаф в сборку">
+      +<span>Добавить</span>
+    </button>
+  `;
+}
+
+function activateCabinet(index) {
+  if (index === activeCabinetIndex || !lineupCabinets[index]) return;
+  saveActiveCabinet();
+  activeCabinetIndex = index;
+  syncLineupPositions();
+  applyCabinet(lineupCabinets[activeCabinetIndex]);
+}
+
+function addCabinet() {
+  saveActiveCabinet();
+  const base = lineupCabinets[activeCabinetIndex] || captureCabinetConfig();
+  const clone = JSON.parse(JSON.stringify(base));
+  clone.id = 'cab-' + (nextCabinetId++);
+  clone.name = 'Шкаф ' + (lineupCabinets.length + 1);
+  lineupCabinets.push(clone);
+  activeCabinetIndex = lineupCabinets.length - 1;
+  syncLineupPositions();
+  applyCabinet(clone);
+}
+
+function removeCabinet(event, index) {
+  if (event) event.stopPropagation();
+  if (lineupCabinets.length <= 1) return;
+  saveActiveCabinet();
+  const activeId = lineupCabinets[activeCabinetIndex]?.id;
+  lineupCabinets.splice(index, 1);
+  let next = lineupCabinets.findIndex(c => c.id === activeId);
+  if (next === -1) next = Math.min(activeCabinetIndex, lineupCabinets.length - 1);
+  activeCabinetIndex = next;
+  syncLineupPositions();
+  applyCabinet(lineupCabinets[activeCabinetIndex]);
+}
+
+function onLineupDragStart(event, index) {
+  lineupDragIndex = index;
+  event.currentTarget.classList.add('is-dragging');
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', String(index));
+}
+
+function onLineupDragOver(event) {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+}
+
+function onLineupDrop(event, targetIndex) {
+  event.preventDefault();
+  if (lineupDragIndex === null) return;
+  saveActiveCabinet();
+  const activeId = lineupCabinets[activeCabinetIndex]?.id;
+  const moved = lineupCabinets.splice(lineupDragIndex, 1)[0];
+  lineupCabinets.splice(targetIndex, 0, moved);
+  activeCabinetIndex = Math.max(0, lineupCabinets.findIndex(c => c.id === activeId));
+  lineupDragIndex = null;
+  syncLineupPositions();
+  applyCabinet(lineupCabinets[activeCabinetIndex]);
+}
+
+function onLineupDragEnd() {
+  lineupDragIndex = null;
+  document.querySelectorAll('.lineup-item').forEach(el => el.classList.remove('is-dragging'));
+  renderLineup();
+}
+
+function applyCabinet(cabinet) {
+  if (!cabinet) return;
+  applyingCabinet = true;
+  try {
+    applyModeUI(cabinet.mode || 'pro');
+
+    const setValue = (id, value) => {
+      const el = document.getElementById(id);
+      if (el && value !== undefined && value !== null) el.value = String(value);
+    };
+    const setChecked = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = !!value;
+    };
+
+    setValue('sel-w', cabinet.w || 800);
+    updateDimensions();
+    setValue('sel-h', cabinet.h || 2000);
+    setValue('sel-d', cabinet.d || 600);
+    setValue('sel-plinth', cabinet.plinth || '100');
+    setValue('sel-basic-mounting', cabinet.basicMounting || 'mp');
+    setValue('sel-rail-profile', cabinet.railProfile || '49');
+    setChecked('chk-basic-acb-shelf', cabinet.basicAcbShelf);
+    setChecked('chk-sides', cabinet.hasSides !== false);
+    setChecked('chk-inter-mp', cabinet.interMp);
+    setChecked('chk-inter-transport', cabinet.interTransport);
+    setValue('sel-lineup', cabinet.lineup || 'single');
+    setValue('sel-door-type', cabinet.doorType || 'solid');
+    setValue('sel-mounting-type', cabinet.mountingType || 'mp_2mm');
+    setValue('sel-comp-type', cabinet.compType || 'perf');
+    setChecked('chk-acb', cabinet.acb);
+    setValue('sel-acb-height', cabinet.acbHeight || 600);
+    setValue('sel-service-side', cabinet.serviceSide || 'front');
+    updateServiceCableOptions();
+    setValue('sel-service-cable', cabinet.serviceCable || 400);
+    setChecked('chk-seismic-plinth', cabinet.seismicPlinth);
+    setChecked('chk-seismic-amp', cabinet.seismicAmp);
+    setChecked('chk-divider-shelf', cabinet.dividerShelf);
+    setChecked('chk-mp-traverses', cabinet.mpTraverses);
+    setValue('sel-cable-entry', cabinet.cableEntry || 'standard');
+    setValue('sel-gland-type', cabinet.glandType || '3');
+    setChecked('chk-cable-tray', cabinet.cableTray);
+    setChecked('chk-emc-rail', cabinet.emcRail);
+    setChecked('chk-busbar-rails', cabinet.busbarRails);
+    setChecked('chk-pe-bus', cabinet.peBus);
+    setChecked('chk-ground-point', cabinet.groundPoint);
+    setValue('sel-doc-pocket', cabinet.docPocket || 'none');
+    setChecked('chk-handle', cabinet.handle);
+    setChecked('chk-limiter', cabinet.limiter);
+    setChecked('chk-door-rails', cabinet.doorRails);
+
+    basicSideRailsQty = Number(cabinet.basicSideRailsQty) || 0;
+    basicCrossRailsQty = Number(cabinet.basicCrossRailsQty) || 0;
+    const sideQtyEl = document.getElementById('basic-side-rails-qty');
+    const crossQtyEl = document.getElementById('basic-cross-rails-qty');
+    if (sideQtyEl) sideQtyEl.innerText = basicSideRailsQty;
+    if (crossQtyEl) crossQtyEl.innerText = basicCrossRailsQty;
+
+    modularTiers = (cabinet.tiers || []).map(tier => ({
+      id: tier.id || nextTierId++,
+      type: tier.type,
+      height: tier.height,
+      name: tier.name || '',
+      badgeCls: tier.badgeCls || ''
+    }));
+    nextTierId = Math.max(nextTierId, ...modularTiers.map(t => t.id + 1), 1);
+
+    updateFbDepthOptions();
+    setValue('sel-fb-depth', cabinet.fbDepth || window.OptiboxBom.defaultFbDepth(cabinet.d || 600));
+    updateCableCompartmentOptions();
+    setValue('sel-cable-comp', cabinet.cableWidth || 0);
+    const acbOptions = document.getElementById('acb-options');
+    if (acbOptions) acbOptions.style.display = cabinet.acb ? 'block' : 'none';
+    updateProOptionsAvailability();
+    updateLineupVisibility();
+    renderTierList();
+  } finally {
+    applyingCabinet = false;
+  }
+  render();
 }
 
 window.onload = init;

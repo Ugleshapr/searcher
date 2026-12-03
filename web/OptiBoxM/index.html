@@ -3,30 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <title>Конфигуратор OptiBox M | КЭАЗ</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=2026-12-03-1">
 
   <!-- Иконка раздела OptiBox M -->
   <link rel="icon" type="image/png" href="../Icon-32Box.png" sizes="32x32">
   <link rel="shortcut icon" href="../Icon-32Box.png">
 
-  <script>
-    (function () {
-      try {
-        const theme = localStorage.getItem('plTheme') || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
-        document.documentElement.setAttribute('data-color-scheme', theme);
-        if (theme === 'dark') document.documentElement.classList.add('theme-dark');
-        const accent = localStorage.getItem('plAccentColor');
-        if (accent) {
-          document.documentElement.style.setProperty('--color-primary', accent);
-          document.documentElement.style.setProperty('--color-primary-hover', accent);
-          document.documentElement.style.setProperty('--color-primary-light', accent + '22');
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <script src="../theme-init.js?v=2026-12-03-1"></script>
 </head>
 <body>
 
@@ -68,6 +54,17 @@
         <i class="fa-solid fa-arrow-left"></i> На главную
       </a>
     </div>
+  </div>
+
+  <div class="lineup-bar card" id="lineup-bar">
+    <div class="lineup-bar__head">
+      <div class="lineup-bar__title">
+        Сборка шкафов
+        <span class="counter-badge" id="lineup-count">0</span>
+      </div>
+      <div class="lineup-bar__hint">Перетаскивайте шкафы, чтобы изменить порядок</div>
+    </div>
+    <div class="lineup-strip" id="lineup-strip"></div>
   </div>
 
   <div class="main-grid">
@@ -168,7 +165,7 @@
             <option value="right">Правый в линейке</option>
           </select>
           <div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 0.25rem;">
-            <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Боковины и связки считаются по открытым сторонам и стыкам.
+            <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Положение определяется порядком в сборке: перетащите шкаф в нужное место.
           </div>
         </div>
         <label class="checkbox-item" id="lbl-sides">
@@ -397,6 +394,20 @@
                     <option value="450">Высота отсека 450 мм (до 1600 А)</option>
                   </select>
                 </div>
+                <div class="form-group" style="margin-bottom: 0.4rem;">
+                  <label style="font-size: 0.74rem;">Обслуживание отсека</label>
+                  <select id="sel-service-side" onchange="onServiceSideChange()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                    <option value="front" selected>Одностороннее</option>
+                    <option value="both">Двустороннее</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0.4rem;">
+                  <label style="font-size: 0.74rem;">Ширина кабельного шкафа (ограждение ACB)</label>
+                  <select id="sel-service-cable" onchange="render()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                    <option value="400" selected>400 мм</option>
+                    <option value="600">600 мм</option>
+                  </select>
+                </div>
                 <div style="font-size: 0.71rem; color: var(--text-muted); line-height: 1.3;">
                   <i class="fa-solid fa-info-circle" style="color: #2563eb;"></i> Комплектуется: полка выключателя, комплект зонирования, стойки ФБ и боковые панели выключателя.
                 </div>
@@ -525,7 +536,7 @@
       <!-- Карточка спецификации -->
       <div class="card" id="spec-card">
         <div class="card-header">
-          <span>Результаты комплектации</span>
+          <span>Результаты комплектации <span id="spec-cabinet-label" class="spec-cabinet-label"></span></span>
           <span class="counter-badge" id="items-count">Позиций: 0</span>
         </div>
 
@@ -586,9 +597,9 @@
 
   <div id="toast" class="toast">Скопировано в буфер обмена!</div>
 
-  <script src="../src/modules/utils/settings.js"></script>
-  <script src="./bom.js"></script>
-  <script src="./preview.js"></script>
-  <script src="./app.js"></script>
+  <script src="../src/modules/utils/settings.js?v=2026-12-03-1"></script>
+  <script src="./bom.js?v=2026-12-03-1"></script>
+  <script src="./preview.js?v=2026-12-03-1"></script>
+  <script src="./app.js?v=2026-12-03-1"></script>
 </body>
 </html>

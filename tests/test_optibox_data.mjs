@@ -72,6 +72,17 @@ test('перфорированные лицевые панели заполне�
   }
 });
 
+test('комплекты ограждения ACB заполнены и есть в каталоге', () => {
+  const guards = db.internal_mounting.acb;
+  for (const key of ['guards_one', 'guards_two']) {
+    assert.ok(guards[key] && Object.keys(guards[key]).length > 0, key);
+    for (const [combo, art] of Object.entries(guards[key])) {
+      assert.ok(combo.split('|').length === 4, key + ': ' + combo);
+      assert.ok(db.catalog[art], key + ': ' + art);
+    }
+  }
+});
+
 test('кабельный отсек 600 добавлен для всех высот', () => {
   for (const h of ['1800', '2000', '2200']) {
     assert.ok(db.cable_compartment.doors[h]['600'], `нет двери 600 для ${h}`);
