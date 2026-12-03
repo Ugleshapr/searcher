@@ -12,7 +12,7 @@
   // грузим как "static" → сначала IndexedDB, иначе fetch + кладём в кеш
   // Query string входит в ключ статического кеша IndexedDB —
   // меняй его при замене CSV, иначе старый файл останется у клиентов.
-  const rows = await App.dataLoader.loadCSV('keaz-old-products.csv?v=2026-12-01', { cachePolicy: 'static' });
+  const rows = await App.dataLoader.loadCSV('keaz-old-products.csv?v=2026-12-03', { cachePolicy: 'static' });
 
   const set = new Set();
   const map = new Map();
