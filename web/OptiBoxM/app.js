@@ -239,7 +239,7 @@ function updateLineupVisibility() {
   const lineupEl = document.getElementById('sel-lineup');
   const lineup = lineupEl?.value || 'single';
   const sides = document.getElementById('chk-sides');
-  if (wrap) wrap.style.display = isPro ? 'block' : 'none';
+  if (wrap) wrap.style.display = 'none';
   if (lblSides) lblSides.style.display = isPro ? 'none' : 'flex';
   if (sides) {
     const auto = !isPro && lineupCabinets.length > 1;
@@ -946,7 +946,7 @@ function renderTierList() {
   }
 
   if (modularTiers.length === 0) {
-    listEl.innerHTML = `<div style="font-size: 0.74rem; color: var(--text-muted); font-style: italic; padding: 0.65rem 0.5rem; text-align: center; border: 1px dashed var(--border); border-radius: 6px; background: #fbfcfe;">Стек ярусов пуст. Добавьте ярусы кнопками выше или нажмите автозаполнение.</div>`;
+    listEl.innerHTML = `<div class="tier-empty">Стек ярусов пуст. Добавьте ярусы кнопками выше или нажмите автозаполнение.</div>`;
     return;
   }
 
@@ -1633,54 +1633,6 @@ function positionLabel(lineup) {
   return { single: 'Одиночный', left: 'Левый', middle: 'Средний', right: 'Правый' }[lineup] || 'Одиночный';
 }
 
-function cabinetThumb(cabinet) {
-  const h = Math.max(Number(cabinet.h) || 2000, 1);
-  const w = Math.max(Number(cabinet.w) || 800, 1);
-  const plinth = Math.max(Number(cabinet.plinth) || 0, 0);
-  const total = h + plinth;
-  const tiers = (cabinet.tiers || []).filter(t => t.type !== 'acb');
-  const door = cabinet.mode === 'pro' ? (cabinet.doorType || 'solid') : 'solid';
-  const isExternal = door === 'front_panels' || door === 'sectional';
-  const isDouble = door === 'double' || w === 1200;
-
-  let parts = `<rect x="2" y="2" width="${w - 4}" height="${total - 4}" rx="3" fill="#f8fafc" stroke="#64748b" stroke-width="7"/>`;
-  if (plinth > 0) {
-    parts += `<rect x="2" y="${h}" width="${w - 4}" height="${plinth}" fill="#334155" stroke="#1e293b" stroke-width="4"/>`;
-  }
-  if (door === 'none') {
-    parts += `<rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="16,10"/>`;
-  } else if (isDouble) {
-    parts += `<rect x="10" y="10" width="${w / 2 - 12}" height="${h - 20}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/>`;
-    parts += `<rect x="${w / 2 + 2}" y="10" width="${w / 2 - 12}" height="${h - 20}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/>`;
-    parts += `<line x1="${w / 2}" y1="10" x2="${w / 2}" y2="${h - 10}" stroke="#64748b" stroke-width="5"/>`;
-  } else if (door === 'glass' || door === 'part_glass') {
-    parts += `<rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/>`;
-    parts += `<rect x="${w * 0.18}" y="${h * 0.12}" width="${w * 0.64}" height="${h * (door === 'glass' ? 0.72 : 0.28)}" fill="#1e293b" fill-opacity="0.7" stroke="#475569" stroke-width="4"/>`;
-  } else {
-    parts += `<rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/>`;
-  }
-
-  if (isExternal) {
-    for (let y = h * 0.15; y < h * 0.9; y += h * 0.18) {
-      parts += `<line x1="18" y1="${y}" x2="${w - 18}" y2="${y}" stroke="#94a3b8" stroke-width="3"/>`;
-    }
-  }
-
-  const tierSum = tiers.reduce((sum, t) => sum + (Number(t.height) || 0), 0);
-  if (cabinet.mode === 'pro' && cabinet.mountingType === 'modular' && tierSum > 0) {
-    const start = h * 0.12;
-    const usable = h * 0.72;
-    let y = start;
-    tiers.forEach((tier, index) => {
-      const th = Math.max((Number(tier.height) || 0) / tierSum * usable, 4);
-      parts += `<rect x="16" y="${y}" width="${w - 32}" height="${th}" fill="${index % 2 ? '#dbeafe' : '#e2e8f0'}" fill-opacity="0.75" stroke="#94a3b8" stroke-width="2"/>`;
-      y += th;
-    });
-  }
-
-  return `<svg viewBox="0 0 ${w} ${total}" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">${parts}</svg>`;
-}
-
 function renderLineup() {
   const strip = document.getElementById('lineup-strip');
   const count = document.getElementById('lineup-count');
@@ -1704,25 +1656,20 @@ function renderLineup() {
       tabindex="0"
       role="button"
       aria-label="Шкаф ${index + 1}, ${positionLabel(cabinet.lineup)}"
-      title="${escapeHtml(cabinet.name || ('Шкаф ' + (index + 1)))}"
+      title="${escapeHtml(cabinet.name || ('Шкаф ' + (index + 1)))} — ${cabinet.h}×${cabinet.w}×${cabinet.d}"
       onclick="activateCabinet(${index})"
       onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activateCabinet(${index}); }"
       ondragstart="onLineupDragStart(event, ${index})"
       ondragover="onLineupDragOver(event)"
       ondrop="onLineupDrop(event, ${index})"
       ondragend="onLineupDragEnd(event)">
-      <div class="lineup-item__top">
-        <span>#${index + 1}</span>
-        ${lineupCabinets.length > 1 ? `<button type="button" class="lineup-item__remove" title="Удалить шкаф" aria-label="Удалить шкаф ${index + 1}" onclick="removeCabinet(event, ${index})">×</button>` : ''}
-      </div>
-      <div class="lineup-thumb">${cabinetThumb(cabinet)}</div>
-      <div class="lineup-meta">${cabinet.h}×${cabinet.w}×${cabinet.d}</div>
-      <div class="lineup-pos">${positionLabel(cabinet.lineup)}</div>
+      <span class="lineup-num">#${index + 1}</span>
+      <span class="lineup-dims">${cabinet.h}×${cabinet.w}×${cabinet.d}</span>
+      <span class="lineup-pos">${positionLabel(cabinet.lineup)}</span>
+      ${lineupCabinets.length > 1 ? `<button type="button" class="lineup-item__remove" title="Удалить шкаф" aria-label="Удалить шкаф ${index + 1}" onclick="removeCabinet(event, ${index})">×</button>` : ''}
     </div>
   `).join('') + `
-    <button type="button" class="lineup-add" onclick="addCabinet()" title="Добавить шкаф в сборку" aria-label="Добавить шкаф в сборку">
-      +<span>Добавить</span>
-    </button>
+    <button type="button" class="lineup-add" onclick="addCabinet()" title="Добавить шкаф в сборку" aria-label="Добавить шкаф в сборку">+</button>
   `;
 }
 
@@ -2026,7 +1973,7 @@ function convertBasicToPro(cabinet) {
 }
 
 function flashLineupHint(text) {
-  const el = document.querySelector('.lineup-bar__hint');
+  const el = document.getElementById('lineup-note');
   if (!el) return;
   const previous = el.dataset.previous || el.textContent;
   el.dataset.previous = previous;
