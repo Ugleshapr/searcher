@@ -3,30 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <title>Конфигуратор OptiBox M | КЭАЗ</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+  <link rel="stylesheet" href="./style.css?v=2026-12-04-1">
 
   <!-- Иконка раздела OptiBox M -->
   <link rel="icon" type="image/png" href="../Icon-32Box.png" sizes="32x32">
   <link rel="shortcut icon" href="../Icon-32Box.png">
 
-  <script>
-    (function () {
-      try {
-        const theme = localStorage.getItem('plTheme') || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
-        document.documentElement.setAttribute('data-color-scheme', theme);
-        if (theme === 'dark') document.documentElement.classList.add('theme-dark');
-        const accent = localStorage.getItem('plAccentColor');
-        if (accent) {
-          document.documentElement.style.setProperty('--color-primary', accent);
-          document.documentElement.style.setProperty('--color-primary-hover', accent);
-          document.documentElement.style.setProperty('--color-primary-light', accent + '22');
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <script src="../theme-init.js?v=2026-12-04-1"></script>
 </head>
 <body>
 
@@ -68,6 +55,30 @@
         <i class="fa-solid fa-arrow-left"></i> На главную
       </a>
     </div>
+  </div>
+
+  <div class="lineup-bar card" id="lineup-bar">
+    <div class="lineup-bar__head">
+      <div class="lineup-bar__title">
+        Сборка шкафов
+        <span class="counter-badge" id="lineup-count">0</span>
+      </div>
+      <div class="lineup-bar__right">
+        <span class="lineup-bar__hint">Перетаскивайте шкафы, чтобы изменить порядок</span>
+        <label class="lineup-scope">
+          <span>Спецификация</span>
+          <select id="sel-spec-scope" onchange="onSpecScopeChange()">
+            <option value="per-cabinet" selected>По шкафам</option>
+            <option value="merged">Сводная</option>
+            <option value="active">Активный шкаф</option>
+          </select>
+        </label>
+        <button type="button" class="lineup-export" id="btn-export-xlsx" onclick="exportLineupXlsx()" title="Скачать XLSX со сводной и спецификациями по шкафам">
+          XLSX
+        </button>
+      </div>
+    </div>
+    <div class="lineup-strip" id="lineup-strip"></div>
   </div>
 
   <div class="main-grid">
@@ -159,7 +170,19 @@
         </div>
       </div>
       <div class="form-group" style="margin-top: 0.85rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
-        <label class="checkbox-item">
+        <div id="wrap-lineup" style="display: none;">
+          <label>Положение в линейке</label>
+          <select id="sel-lineup" onchange="onLineupChange()">
+            <option value="single">Одиночный шкаф</option>
+            <option value="left">Левый в линейке</option>
+            <option value="middle">Средний в линейке</option>
+            <option value="right">Правый в линейке</option>
+          </select>
+          <div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 0.25rem;">
+            <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Положение определяется порядком в сборке: перетащите шкаф в нужное место.
+          </div>
+        </div>
+        <label class="checkbox-item" id="lbl-sides">
           <input type="checkbox" id="chk-sides" checked onchange="onSidesChange()">
           <span>Крайний шкаф (боковые панели)</span>
         </label>
@@ -215,6 +238,27 @@
           </div>
           <div class="accordion-body">
             <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label>Степень секционирования</label>
+              <select id="sel-sectioning-form" onchange="render()">
+                <option value="1">1</option>
+                <option value="2a">2a</option>
+                <option value="2b">2b</option>
+                <option value="3a" selected>3a</option>
+                <option value="3b">3b</option>
+                <option value="4a">4a</option>
+                <option value="4b">4b</option>
+              </select>
+              <label style="margin-top: 0.55rem;">Обслуживание шкафа</label>
+              <select id="sel-sectioning-service" onchange="render()">
+                <option value="front" selected>Одностороннее</option>
+                <option value="both">Двустороннее</option>
+              </select>
+              <div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 0.25rem;">
+                <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> 4a/4b и двустороннее обслуживание требуют ручного подбора по каталогу.
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0.75rem;">
               <label>Тип внутреннего монтажа</label>
               <select id="sel-mounting-type" onchange="onMountingTypeChange()">
                 <option value="mp_2mm" selected>Монтажная панель 2 мм</option>
@@ -237,6 +281,17 @@
 
             <!-- Опции для модульной пластронной системы -->
             <div id="sub-modular" style="display: none;">
+              <div class="form-group" style="margin-bottom: 0.65rem;">
+                <label>Глубина функционального блока</label>
+                <select id="sel-fb-depth" onchange="onFbDepthChange()">
+                  <option value="400">400 мм</option>
+                  <option value="600">600 мм</option>
+                </select>
+                <div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 0.25rem;">
+                  <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Не больше глубины шкафа. По умолчанию — по глубине шкафа.
+                </div>
+              </div>
+
               <div class="form-group" style="margin-bottom: 0.65rem;">
                 <label>Компенсационные пластроны</label>
                 <select id="sel-comp-type" onchange="render()">
@@ -275,10 +330,10 @@
                 </label>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.45rem;">
-                  <button type="button" class="btn-tier-add" onclick="addModularTier('din150')">
+                  <button type="button" class="btn-tier-add" id="btn-add-din150" onclick="addModularTier('din150')">
                     <i class="fa-solid fa-plus"></i> DIN 150 мм
                   </button>
-                  <button type="button" class="btn-tier-add" onclick="addModularTier('din200')">
+                  <button type="button" class="btn-tier-add" id="btn-add-din200" onclick="addModularTier('din200')">
                     <i class="fa-solid fa-plus"></i> DIN 200 мм
                   </button>
                 </div>
@@ -329,6 +384,10 @@
                     <option value="200" selected>H = 200 мм</option>
                     <option value="300">H = 300 мм</option>
                     <option value="400">H = 400 мм</option>
+                    <option value="450">H = 450 мм</option>
+                    <option value="500">H = 500 мм</option>
+                    <option value="550">H = 550 мм</option>
+                    <option value="600">H = 600 мм</option>
                   </select>
                   <button type="button" class="btn-tier-add" style="flex: 1.9;" onclick="addModularTier('partial_mp')">
                     <i class="fa-solid fa-plus"></i> Частичная монтажная плата
@@ -370,6 +429,20 @@
                     <option value="450">Высота отсека 450 мм (до 1600 А)</option>
                   </select>
                 </div>
+                <div class="form-group" style="margin-bottom: 0.4rem;">
+                  <label style="font-size: 0.74rem;">Обслуживание отсека</label>
+                  <select id="sel-service-side" onchange="onServiceSideChange()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                    <option value="front" selected>Одностороннее</option>
+                    <option value="both">Двустороннее</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0.4rem;">
+                  <label style="font-size: 0.74rem;">Ширина кабельного шкафа (ограждение ACB)</label>
+                  <select id="sel-service-cable" onchange="render()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                    <option value="400" selected>400 мм</option>
+                    <option value="600">600 мм</option>
+                  </select>
+                </div>
                 <div style="font-size: 0.71rem; color: var(--text-muted); line-height: 1.3;">
                   <i class="fa-solid fa-info-circle" style="color: #2563eb;"></i> Комплектуется: полка выключателя, комплект зонирования, стойки ФБ и боковые панели выключателя.
                 </div>
@@ -379,13 +452,14 @@
             <!-- Внутренний кабельный отсек (Правило 15) -->
             <div class="form-group" id="box-cable-comp" style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed var(--border);">
               <label style="font-size: 0.75rem; font-weight: 600;">Внутренний кабельный отсек / шинный опуск</label>
-              <select id="sel-cable-comp" onchange="render()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
-                <option value="none" selected>Не требуется</option>
+              <select id="sel-cable-comp" onchange="onCableCompChange()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                <option value="0" selected>Не требуется</option>
                 <option value="200">Отсек шириной 200 мм (полноразмерная секционная дверь)</option>
                 <option value="400">Отсек шириной 400 мм (полноразмерная секционная дверь)</option>
+                <option value="600">Отсек шириной 600 мм (полноразмерная секционная дверь)</option>
               </select>
               <div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 0.25rem;">
-                <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Внутренний отсек шириной 600 мм не предусмотрен каталогом OptiBox M.
+                <i class="fa-solid fa-circle-info" style="color: #2563eb;"></i> Отсек уменьшает ширину функционального блока. Остаток должен быть не менее 400 мм и соответствовать каталогу.
               </div>
             </div>
 
@@ -497,9 +571,11 @@
       <!-- Карточка спецификации -->
       <div class="card" id="spec-card">
         <div class="card-header">
-          <span>Результаты комплектации</span>
+          <span>Результаты комплектации <span id="spec-cabinet-label" class="spec-cabinet-label"></span></span>
           <span class="counter-badge" id="items-count">Позиций: 0</span>
         </div>
+
+        <div id="config-alert" class="config-alert" style="display: none;"></div>
 
         <div class="table-container" id="spec-table-wrap">
           <div class="table-responsive">
@@ -516,6 +592,7 @@
           </div>
         </div>
         <div id="spec-empty" style="display: none; text-align: center; padding: 2.5rem; color: var(--text-muted);"></div>
+        <div id="lineup-specs" style="display: none;"></div>
       </div>
 
       <!-- Карточка эскиза оболочки -->
@@ -556,9 +633,10 @@
 
   <div id="toast" class="toast">Скопировано в буфер обмена!</div>
 
-  <script src="../src/modules/utils/settings.js"></script>
-  <script src="./data.js"></script>
-  <script src="./preview.js"></script>
-  <script src="./app.js"></script>
+  <script src="../src/modules/utils/settings.js?v=2026-12-04-1"></script>
+  <script src="./bom.js?v=2026-12-04-1"></script>
+  <script src="./preview.js?v=2026-12-04-1"></script>
+  <script src="./export.js?v=2026-12-04-1"></script>
+  <script src="./app.js?v=2026-12-04-1"></script>
 </body>
 </html>

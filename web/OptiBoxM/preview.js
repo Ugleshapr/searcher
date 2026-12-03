@@ -11,7 +11,8 @@ function togglePreviewMode() {
         btn.title = titleText;
         btn.setAttribute('aria-label', titleText);
     }
-    renderCabinetPreview();
+    if (typeof render === 'function') render();
+    else renderCabinetPreview();
 }
 
 // Вспомогательная функция отрисовки ячейки выкатного выключателя OptiMat A
@@ -103,24 +104,22 @@ function drawAcbCompartmentSvg(x, y, w, h, showZoning = true) {
     `;
 }
 
-function renderCabinetPreview() {
+function renderCabinetPreview(config, result) {
     const root = document.getElementById('cabinet-preview-root');
     if (!root) return;
 
-    const hEl = document.getElementById('sel-h');
-    const wEl = document.getElementById('sel-w');
-    const dEl = document.getElementById('sel-d');
-    const plinthEl = document.getElementById('sel-plinth');
-
-    if (!hEl || !wEl) {
+    if (!config) {
         root.innerHTML = '';
         return;
     }
 
-    const w = parseInt(wEl.value) || 800;
-    const h = parseInt(hEl.value) || 2000;
-    const d = dEl ? parseInt(dEl.value) : 600;
-    const plinthH = parseInt(plinthEl?.value) || 0;
+    const w = parseInt(config.w) || 800;
+    const h = parseInt(config.h) || 2000;
+    const d = parseInt(config.d) || 600;
+    const plinthH = parseInt(config.plinth) || 0;
+    const effectiveWidth = parseInt(result?.meta?.effectiveWidth) || w;
+    const cableWidth = parseInt(config.cableWidth) || 0;
+    const capacityMax = parseInt(result?.meta?.capacity?.max) || 0;
 
     const key = `${h}x${w}x${d}`;
     if (!DB || !DB.frames[key]) {
@@ -128,17 +127,18 @@ function renderCabinetPreview() {
         return;
     }
 
-    const doorType = (currentMode === 'pro') ? (document.getElementById('sel-door-type')?.value || 'solid') : 'solid';
-    const basicMounting = (currentMode === 'basic') ? (document.getElementById('sel-basic-mounting')?.value || 'mp') : null;
+    const doorType = (config.mode === 'pro') ? (config.doorType || 'solid') : 'solid';
+    const isExternal = doorType === 'front_panels' || doorType === 'sectional';
+    const basicMounting = (config.mode === 'basic') ? (config.basicMounting || 'mp') : null;
     let mountType = 'none';
-    if (currentMode === 'pro') {
-        mountType = document.getElementById('sel-mounting-type')?.value || 'mp_2mm';
+    if (config.mode === 'pro') {
+        mountType = config.mountingType || 'mp_2mm';
     } else {
         if (basicMounting === 'mp') mountType = 'mp_2mm';
         else if (basicMounting === 'rails') mountType = 'basic_rails';
         else mountType = 'none';
     }
-    const hasDividerShelf = (currentMode === 'pro') && document.getElementById('chk-divider-shelf')?.checked;
+    const hasDividerShelf = (config.mode === 'pro') && config.dividerShelf;
 
     const totalH = h + plinthH;
     const vbW = w + 200;
@@ -246,7 +246,7 @@ function renderCabinetPreview() {
         if (mountType === 'mp_2mm' || mountType === 'mp_3mm') {
             const mpX = offX + 25;
             const mpW = w - 50;
-            const acbH = document.getElementById('chk-acb')?.checked ? (parseInt(document.getElementById('sel-acb-height')?.value) || 600) : 0;
+            const acbH = config.acb ? (parseInt(config.acbHeight) || 600) : 0;
 
             if (acbH > 0) {
                 const mpH = h - acbH - 30;
@@ -265,30 +265,37 @@ function renderCabinetPreview() {
             }
         } else if (mountType === 'modular') {
             let curY = offY + 15;
-            const tierW = w - 60;
+            const tierW = Math.max(effectiveWidth - 60, 20);
             const tierX = offX + 30;
+            const capacityH = Math.max(capacityMax, 0);
 
-            // 1. Верхний компенсатор 65 мм
-            interiorSvg += `
-            <rect x="${tierX}" y="${curY}" width="${tierW}" height="65" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
-            <text x="${tierX + tierW / 2}" y="${curY + 42}" fill="#334155" font-size="28" font-family="sans-serif" font-weight="700" text-anchor="middle">Компенсатор 65 мм (верхний)</text>
-            `;
-            curY += 65;
+            if (!isExternal) {
+                // 1. Верхний компенсатор 65 мм
+                interiorSvg += `
+                <rect x="${tierX}" y="${curY}" width="${tierW}" height="65" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+                <text x="${tierX + tierW / 2}" y="${curY + 42}" fill="#334155" font-size="28" font-family="sans-serif" font-weight="700" text-anchor="middle">Компенсатор 65 мм</text>
+                `;
+                curY += 65;
 
-            // 2. Верхний добор 85 мм
-            interiorSvg += `
-            <rect x="${tierX}" y="${curY}" width="${tierW}" height="85" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
-            <text x="${tierX + tierW / 2}" y="${curY + 54}" fill="#334155" font-size="30" font-family="sans-serif" font-weight="700" text-anchor="middle">Добор 85 мм</text>
-            `;
-            curY += 85;
+                // 2. Верхний добор 85 мм
+                interiorSvg += `
+                <rect x="${tierX}" y="${curY}" width="${tierW}" height="85" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+                <text x="${tierX + tierW / 2}" y="${curY + 54}" fill="#334155" font-size="30" font-family="sans-serif" font-weight="700" text-anchor="middle">Добор 85 мм</text>
+                `;
+                curY += 85;
+            }
 
-            // Расчет свободного места
-            const bottomLimitY = offY + h - 15;
-            const bottomBorderH = 65;
-            const bottomBorderY = bottomLimitY - bottomBorderH;
-            const availableTotalH = bottomBorderY - curY;
+            // Высота функционального блока ограничена стойкой ФБ.
             const usedTiersH = modularTiers.reduce((sum, t) => sum + t.height, 0);
-            const remainingSpaceH = Math.max(0, availableTotalH - usedTiersH);
+            const remainingSpaceH = Math.max(0, capacityH - usedTiersH);
+
+            if (cableWidth > 0) {
+                const cableX = offX + effectiveWidth;
+                interiorSvg += `
+                <rect x="${cableX}" y="${offY + 15}" width="${Math.max(cableWidth - 10, 0)}" height="${h - 30}" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" stroke-dasharray="7,5"/>
+                <text x="${cableX + Math.max(cableWidth - 10, 0) / 2}" y="${offY + h / 2}" fill="#0369a1" font-size="24" font-family="sans-serif" font-weight="700" text-anchor="middle" transform="rotate(-90 ${cableX + Math.max(cableWidth - 10, 0) / 2} ${offY + h / 2})">Кабельный отсек ${cableWidth} мм</text>
+                `;
+            }
 
             const acbIndex = modularTiers.findIndex(t => t.type === 'acb');
             const isAcbAtBottom = (acbIndex !== -1 && acbIndex === modularTiers.length - 1);
@@ -392,7 +399,7 @@ function renderCabinetPreview() {
                     <circle cx="${tierX + tierW - 12}" cy="${curY + tH - 12}" r="5" fill="#94a3b8"/>
                     <!-- Плашка для читаемости текста поверх перфорации -->
                     <rect x="${tierX + tierW / 2 - 240}" y="${curY + tH / 2 - 18}" width="480" height="38" rx="6" fill="#f1f5f9" fill-opacity="0.9" stroke="#cbd5e1" stroke-width="1"/>
-                    <text x="${tierX + tierW / 2}" y="${curY + tH / 2 + 9}" fill="#334155" font-size="30" font-family="sans-serif" font-weight="800" text-anchor="middle">Пластрон перфорированный ${tH} мм</text>
+                    <text x="${tierX + tierW / 2}" y="${curY + tH / 2 + 9}" fill="#334155" font-size="30" font-family="sans-serif" font-weight="800" text-anchor="middle">${isExternal ? 'Лицевая панель перфорированная' : 'Пластрон перфорированный'} ${tH} мм</text>
                     </g>
                     `;
                 } else {
@@ -403,7 +410,7 @@ function renderCabinetPreview() {
                     <circle cx="${tierX + tierW - 12}" cy="${curY + 12}" r="5" fill="#94a3b8"/>
                     <circle cx="${tierX + 12}" cy="${curY + tH - 12}" r="5" fill="#94a3b8"/>
                     <circle cx="${tierX + tierW - 12}" cy="${curY + tH - 12}" r="5" fill="#94a3b8"/>
-                    <text x="${tierX + tierW / 2}" y="${curY + tH / 2 + 10}" fill="#334155" font-size="32" font-family="sans-serif" font-weight="800" text-anchor="middle">Пластрон глухой ${tH} мм</text>
+                    <text x="${tierX + tierW / 2}" y="${curY + tH / 2 + 10}" fill="#334155" font-size="32" font-family="sans-serif" font-weight="800" text-anchor="middle">${isExternal ? 'Лицевая панель глухая' : 'Пластрон глухой'} ${tH} мм</text>
                     </g>
                     `;
                 }
@@ -428,18 +435,12 @@ function renderCabinetPreview() {
                 `;
             }
 
-            // 3. Нижний компенсатор 65 мм
-            interiorSvg += `
-            <rect x="${tierX}" y="${bottomBorderY}" width="${tierW}" height="65" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
-            <text x="${tierX + tierW / 2}" y="${bottomBorderY + 42}" fill="#334155" font-size="28" font-family="sans-serif" font-weight="700" text-anchor="middle">Компенсатор 65 мм (нижний)</text>
-            `;
         } else if (mountType === 'basic_rails') {
             // Базовый режим: Монтаж на рейках (боковые, поперечные, полка OptiMat A)
-            const sideQty = (typeof basicSideRailsQty !== 'undefined') ? basicSideRailsQty : 0;
-            const crossQty = (typeof basicCrossRailsQty !== 'undefined') ? basicCrossRailsQty : 0;
-            const chkAcb = document.getElementById('chk-basic-acb-shelf');
-            const hasAcbShelf = (w >= 600 && d >= 600) && (chkAcb ? chkAcb.checked : false);
-            const railProfile = document.getElementById('sel-rail-profile')?.value || '49';
+            const sideQty = parseInt(config.basicSideRailsQty) || 0;
+            const crossQty = parseInt(config.basicCrossRailsQty) || 0;
+            const hasAcbShelf = (w >= 600 && d >= 600) && !!config.basicAcbShelf;
+            const railProfile = config.railProfile || '49';
             const isHeavyRail = (railProfile === '74');
 
             const acbShelfH = 450;

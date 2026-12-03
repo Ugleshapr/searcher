@@ -8,6 +8,7 @@ KEAZ product search: Rust/WASM search engine + static web app + Python data pipe
 crates/search-core/   # Rust search library; builds to WASM cdylib
 crates/search-packer/ # CLI that packs base.csv → base.bin(.br)
 web/                  # Static web app (index.html, src/app.js, worker.js, pkg/)
+web/OptiBoxM/         # Configurator: data.json + pure bom.js + preview/app
 automation/           # Python pipeline that rebuilds base.csv/base.bin.br/tests/
 tests/                # queries.json + comparison harnesses
 ```
@@ -80,6 +81,8 @@ python automation/run_pipeline.py
 
 Pipeline order: download `keaz_import.zip` → `enrich_and_filter.py` (URL normalization + params) → `make_base_auto.py` (docs type filter + `base.csv`) → `search-packer` → `process_specs.py` → cleanup.
 
+OptiBox data is checked separately: `python3 automation/optibox/build_data.py --check` (source: `automation/optibox/source/optibox-m-2026.xlsx`). Prices come from the current `web/base.bin.br` into `web/OptiBoxM/prices.json`: `node automation/optibox/extract_prices.mjs --check`. `base.csv` is legacy and is not used.
+
 Document type filtering is defined once in `automation/enrichment_config.json` → `files_filtering.include_patterns` and applied only by `make_base_auto.py` via `automation/doc_filter.py`. `enrich_and_filter.py` no longer filters by document type; it only applies `delete_urls`/`url_replacements`. The unified list includes `ПС` as a standalone token and `инструкция`; certificates are limited to `сертификат ТР ТС` to preserve the previous actual output.
 
 Outputs:
@@ -139,6 +142,7 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 
 - **Rust tests:** `cargo test -p search-core` (7 tests, passes). `.github/workflows/rust.yml` runs the same tests plus a `wasm32-unknown-unknown` build on `main`/`dev`. `cargo test --workspace` still fails due to stale benchmark binaries.
 - **JS search tests:** `node --test tests/search.test.mjs` covers the normalizer and ranking regressions; the same command runs in `rust.yml`.
+- **OptiBox tests:** `node --test tests/test_optibox_bom.mjs tests/test_optibox_data.mjs tests/test_optibox_export.mjs` covers BOM rules and catalog data integrity; also runs in `rust.yml`. `web/OptiBoxM/bom.js` is the pure BOM engine; `web/OptiBoxM/data.json` is the single data source (do not reintroduce `data.js`).
 - **Python doc filter tests:** `python3 tests/test_doc_filter.py` covers the unified document rules (`ПС`, instructions, certificates, English exclusion) and URL normalization.
 - **Python enrichment matching tests:** `python3 tests/test_enrich_match.py` covers quoted `products.csv` titles (contactors) and strict keyword matching.
 - **Python hint preview tests:** `python3 tests/test_hint_preview.py` covers value-in-name filtering, catalog/ETIM archetypes, and the no-poles/modular/RCD rules.
