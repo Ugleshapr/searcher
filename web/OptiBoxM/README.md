@@ -96,6 +96,7 @@ node --test tests/test_optibox_bom.mjs tests/test_optibox_data.mjs tests/test_op
 python3 automation/optibox/build_data.py --check
 python3 automation/optibox/build_sectioning.py --check
 node automation/optibox/extract_prices.mjs --check
+python3 automation/optibox/compare_xlsx.py --check
 ```
 
 Тесты проверяют golden-спецификацию, все каркасы, наличие всех артикулов, глубину 1200, ширину 300, кабельный отсек, ACB, секционные карты и целостность `data.json`.
@@ -114,10 +115,16 @@ node automation/optibox/extract_prices.mjs --check
 Для проверки расчёта с эталонной книгой:
 
 ```bash
+# Обычная проверка: golden, быстро, без Excel
 python3 automation/optibox/compare_xlsx.py --write
+
+# Пересчитать golden после изменения Excel
+python3 automation/optibox/compare_xlsx.py --write-golden --jobs 8
 ```
 
-Скрипт пересчитывает формулы `Автоподбор (секц.)` / `ххх` через `pycel` и сравнивает артикулы с `bom.js`. Отчёт: `automation/optibox/reports/sectioning-diff.md`.
+Эталон — только лист `Автоподбор (секц.)` для Standard/PRO. Basic (`Автоподбор (станд.)`) и скрытый `Автоподбор (ФБ)` не используются.
+
+Скрипт сравнивает артикулы и количество с `bom.js`, пишет отчёт `automation/optibox/reports/sectioning-diff.md`. Golden лежит в `automation/optibox/reports/sectioning-expected.json.gz`.
 
 ## Боковые панели сборки
 

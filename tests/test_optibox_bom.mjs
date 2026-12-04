@@ -765,3 +765,20 @@ test('верхнее ограждение 1200x800 для высокой сте�
   assert.equal(qty(result, '419197'), 1, 'ограждение 1200x800');
   assert.equal(qty(result, '419195'), 0);
 });
+
+test('сборка из 3 шкафов: один комплект боковых панелей и один боковых панелей цоколя', () => {
+  const base = {
+    ...SECTION_BASE,
+    w: 800,
+    d: 600,
+    fbDepth: 400,
+    tiers: [{ type: 'blind', height: 300 }]
+  };
+  const cabinets = ['left', 'middle', 'right'].map(lineup => buildBom(cfg({ ...base, lineup }), db));
+  const total = section => cabinets.reduce((sum, result) =>
+    sum + (result.sections[section] || [])
+      .filter(item => ['419658', '419692'].includes(item.art))
+      .reduce((qty, item) => qty + item.qty, 0), 0);
+  assert.equal(total('mounting'), 1, '419658 — один комплект на сборку');
+  assert.equal(total('plinth'), 1, '419692 — один комплект на сборку');
+});
