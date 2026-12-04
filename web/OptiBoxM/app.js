@@ -51,6 +51,7 @@ async function init() {
   updateServiceCableOptions();
   updateLineupVisibility();
   initAccordions();
+  initProRail();
   const savedLineup = loadLineup();
   if (savedLineup) {
     lineupCabinets = savedLineup.cabinets;
@@ -299,6 +300,27 @@ function showProSection(section) {
     const active = item.id === 'pro-section-' + activeProSection;
     item.classList.toggle('is-active', active);
     if (active) item.classList.add('open');
+  });
+}
+
+function initProRail() {
+  const nav = document.getElementById('pro-nav');
+  const grid = document.querySelector('.main-grid');
+  if (!nav || !grid) return;
+  const expand = () => grid.classList.add('rail-expanded');
+  const collapse = () => {
+    if (nav.matches(':hover') || nav.contains(document.activeElement)) return;
+    grid.classList.remove('rail-expanded');
+  };
+  nav.addEventListener('mouseenter', expand);
+  nav.addEventListener('mouseleave', collapse);
+  nav.addEventListener('focusin', expand);
+  nav.addEventListener('focusout', () => requestAnimationFrame(collapse));
+  nav.querySelectorAll('.pro-nav__item').forEach(item => {
+    item.addEventListener('click', () => {
+      item.blur();
+      requestAnimationFrame(collapse);
+    });
   });
 }
 
@@ -1263,7 +1285,8 @@ function setRightView(view) {
   if (activeBtn) activeBtn.classList.add('active');
 
   if (specCard) specCard.style.display = currentRightView === 'spec' ? 'block' : 'none';
-  if (previewCard) previewCard.style.display = currentRightView === 'preview' ? 'block' : 'none';
+  if (previewCard) previewCard.style.display = currentRightView === 'preview' ? 'flex' : 'none';
+  document.body.classList.toggle('view-preview', currentRightView === 'preview');
 }
 
 function updateMountingOptionsAvailability() {
