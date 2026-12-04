@@ -113,6 +113,14 @@ body {
   border-color: var(--color-primary);
   background: var(--color-primary-light);
 }
+button.top-nav-link {
+  font-family: inherit;
+  line-height: normal;
+  cursor: pointer;
+}
+.top-reset-link:hover {
+  color: var(--keaz-red, var(--color-primary));
+}
 
 /* Сборка шкафов */
 .lineup-bar {

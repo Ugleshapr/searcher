@@ -308,6 +308,15 @@ function showProSection(section) {
   });
 }
 
+function resetConfigurator() {
+  if (!window.confirm('Сбросить все шкафы и вернуться к базовому шкафу?')) return;
+  try {
+    localStorage.removeItem(LINEUP_KEY);
+  } catch (e) {}
+  closeTierDrawer();
+  location.reload();
+}
+
 function initProRail() {
   const nav = document.getElementById('pro-nav');
   const grid = document.querySelector('.main-grid');
