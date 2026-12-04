@@ -1502,11 +1502,11 @@ function formatQty(n) {
   return `${n} штук`;
 }
 
-function cabinetPositionLabel(cabinet) {
+function cabinetPositionLabel(cabinet, index) {
   const plinth = cabinet.plinth && cabinet.plinth !== '0'
     ? ` с цоколем ${cabinet.plinth} мм`
     : ' без цоколя';
-  return `Панель ВП1. Шкаф ${cabinet.h}×${cabinet.w}×${cabinet.d} мм${plinth}`;
+  return `Панель${index + 1}. Шкаф ${cabinet.h}×${cabinet.w}×${cabinet.d} мм${plinth}`;
 }
 
 function formatOpreshLine(item, position) {
@@ -1523,7 +1523,8 @@ function formatAssemblySpecItems(cabinets = lineupCabinets) {
       items.push(...(result.sections[section] || []));
     });
     if (!items.length) return;
-    const position = cabinetPositionLabel(cabinet);
+    const order = Math.max(0, lineupCabinets.indexOf(cabinet));
+    const position = cabinetPositionLabel(cabinet, order);
     items.forEach((item, index) => {
       lines.push(formatOpreshLine(item, index === 0 ? position : ''));
     });
