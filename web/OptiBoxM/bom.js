@@ -493,6 +493,7 @@
         if (c.basicCrossRailsQty > 0) add('mounting', crossMap[c.w], c.basicCrossRailsQty);
         if (c.basicAcbShelf && c.w >= 600 && c.d >= 600) {
           add('mounting', db.internal_mounting?.acb?.shelf?.[c.w]);
+          add('mounting', db.cross_rails?.[c.d], 2);
         }
       }
     } else {

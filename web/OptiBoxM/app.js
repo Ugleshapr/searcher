@@ -452,8 +452,8 @@ function applyModeUI(mode) {
 
 function setMode(mode) {
   if (currentMode === mode) return;
-  if (mode === 'basic' && lineupCabinets.length > 1) {
-    flashLineupHint('Для сборки из нескольких шкафов используется продвинутый режим.');
+  if (mode === 'basic' && lineupCabinets.length > 1 && lineupCabinets.some(c => c.mode === 'pro')) {
+    flashLineupHint('В сборке есть шкафы в режиме Стандарт/PRO. Базовый режим доступен только для базовой сборки.');
     return;
   }
   applyModeUI(mode);
@@ -488,7 +488,7 @@ function updateLineupVisibility() {
   const lineup = lineupEl?.value || 'single';
   const sides = document.getElementById('chk-sides');
   if (wrap) wrap.style.display = 'none';
-  if (lblSides) lblSides.style.display = isPro ? 'none' : 'flex';
+  if (lblSides) lblSides.style.display = (isPro || lineupCabinets.length > 1) ? 'none' : 'flex';
   if (sides) {
     const auto = !isPro && lineupCabinets.length > 1;
     sides.disabled = auto;
@@ -500,9 +500,9 @@ function updateLineupVisibility() {
   }
   const basicBtn = document.getElementById('btn-mode-basic');
   if (basicBtn) {
-    const blocked = lineupCabinets.length > 1;
+    const blocked = lineupCabinets.length > 1 && lineupCabinets.some(c => c.mode === 'pro');
     basicBtn.disabled = blocked;
-    basicBtn.title = blocked ? 'Для сборки из нескольких шкафов используется продвинутый режим' : '';
+    basicBtn.title = blocked ? 'В сборке есть шкафы в режиме Стандарт/PRO' : '';
   }
   if (sub) {
     if (isPro) sub.style.display = lineup === 'single' ? 'none' : 'block';
@@ -1440,6 +1440,8 @@ var currentSections = {
   added: []
 };
 
+const SPEC_SECTION_ORDER = ['base', 'mounting', 'plinth', 'sectioning', 'added', 'accessories'];
+
 let selectedBlocks = new Set();
 
 function toggleBlockCheck(blockId) {
@@ -1499,14 +1501,43 @@ function formatQty(n) {
   return `${n} штук`;
 }
 
+function cabinetPositionLabel(cabinet) {
+  const plinth = cabinet.plinth && cabinet.plinth !== '0'
+    ? ` с цоколем ${cabinet.plinth} мм`
+    : ' без цоколя';
+  return `Панель ВП1. Шкаф ${cabinet.h}×${cabinet.w}×${cabinet.d} мм${plinth}`;
+}
+
+function formatOpreshLine(item, position) {
+  const qty = parseInt(item.qty) || 1;
+  return `${position}\t${item.name}\t${qty}\tОболочки\t${item.art}`;
+}
+
+function formatAssemblySpecItems() {
+  const lines = [];
+  lineupCabinets.forEach(cabinet => {
+    const result = window.OptiboxBom.buildBom(cabinet, DB);
+    const items = [];
+    SPEC_SECTION_ORDER.forEach(section => {
+      items.push(...(result.sections[section] || []));
+    });
+    if (!items.length) return;
+    const position = cabinetPositionLabel(cabinet);
+    items.forEach((item, index) => {
+      lines.push(formatOpreshLine(item, index === 0 ? position : ''));
+    });
+  });
+  return lines.join('\n');
+}
+
 function formatSpecItems(items) {
   if (!items || !items.length) return '';
   const isOpresh = document.getElementById('chk-opresh')?.checked;
   return items.map(i => {
     const qty = parseInt(i.qty) || 1;
     if (isOpresh) {
-      // Формат ОПРЕШ: Наименование / Количество (только цифра) / Оболочка / Артикул
-      return `${i.name}\t${qty}\tОболочка\t${i.art}`;
+      // Формат ОПРЕШ: Наименование / Количество / Бренд / Артикул
+      return `${i.name}\t${qty}\tОболочки\t${i.art}`;
     } else {
       // Стандартный формат: Наименование первым, затем Артикул
       if (qty > 1) {
@@ -1557,7 +1588,10 @@ function copyFullSpec(ev) {
     ...currentSections.accessories
   ];
   if (!allItems.length) return;
-  const text = formatSpecItems(allItems);
+  const isOpresh = !!document.getElementById('chk-opresh')?.checked;
+  const useAssemblyBlocks = isOpresh && lineupCabinets.length > 1 && specScope === 'per-cabinet';
+  const text = useAssemblyBlocks ? formatAssemblySpecItems() : formatSpecItems(allItems);
+  if (!text) return;
   doClipboardCopy(text, btn);
 }
 
@@ -2018,19 +2052,6 @@ function addCabinet() {
     flashLineupHint('Максимум 5 шкафов в одной сборке.');
     return;
   }
-  if (currentMode === 'basic') {
-    flashLineupHint('Для сборки включён продвинутый режим.');
-    const basicMount = document.getElementById('sel-basic-mounting')?.value || 'mp';
-    setMode('pro');
-    const h = parseInt(document.getElementById('sel-h')?.value) || 2000;
-    const w = parseInt(document.getElementById('sel-w')?.value) || 800;
-    const hasMp2 = w !== 300 && DB?.mounting_plates?.[`${h}x${w}`];
-    const proMount = (basicMount === 'mp' || basicMount === 'rails') ? (hasMp2 ? 'mp_2mm' : 'none') : 'none';
-    const selMount = document.getElementById('sel-mounting-type');
-    if (selMount) selMount.value = proMount;
-    onMountingTypeChange();
-    saveActiveCabinet();
-  }
   saveActiveCabinet();
   const base = lineupCabinets[activeCabinetIndex] || captureCabinetConfig();
   const clone = JSON.parse(JSON.stringify(base));
@@ -2293,23 +2314,12 @@ function loadLineup() {
       cabinet.name = 'Шкаф ' + (index + 1);
       cabinet.tiers = Array.isArray(cabinet.tiers) ? cabinet.tiers : [];
     });
-    if (cabinets.length > 1) cabinets.forEach(convertBasicToPro);
     const active = Math.min(Math.max(Number(saved.active) || 0, 0), cabinets.length - 1);
     const scope = ['per-cabinet', 'merged', 'active'].includes(saved.scope) ? saved.scope : 'per-cabinet';
     return { cabinets, active, scope };
   } catch (e) {
     return null;
   }
-}
-
-function convertBasicToPro(cabinet) {
-  if (!cabinet || cabinet.mode !== 'basic') return cabinet;
-  const hasMp2 = cabinet.w !== 300 && DB?.mounting_plates?.[`${cabinet.h}x${cabinet.w}`];
-  cabinet.mode = 'pro';
-  cabinet.mountingType = (cabinet.basicMounting === 'mp' || cabinet.basicMounting === 'rails')
-    ? (hasMp2 ? 'mp_2mm' : 'none')
-    : 'none';
-  return cabinet;
 }
 
 function flashLineupHint(text) {

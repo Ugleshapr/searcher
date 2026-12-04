@@ -562,3 +562,18 @@ test('2x без блоков добавляет второй шкаф, но пр
   assert.ok(result.sections.added.some(item => item.name.includes('добавочный: второй шкаф')));
   assert.ok(result.warnings.some(text => text.includes('без функциональных блоков')));
 });
+
+test('basic rails: полка OptiMat A добавляет поперечные рейки', () => {
+  const result = buildBom(cfg({
+    mode: 'basic',
+    w: 600,
+    d: 600,
+    basicMounting: 'rails',
+    basicSideRailsQty: 0,
+    basicCrossRailsQty: 0,
+    basicAcbShelf: true
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(qty(result, '419159'), 1, 'полка ACB');
+  assert.equal(qty(result, '419740'), 2, 'комплект поперечных реек');
+});
