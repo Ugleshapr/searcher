@@ -2,8 +2,8 @@
 // Модуль векторной визуализации OptiBox M (SVG)
 // ==========================================
 
-function togglePreviewMode() {
-    previewMode = (previewMode === 'front') ? 'inner' : 'front';
+function setPreviewMode(mode) {
+    previewMode = mode === 'inner' ? 'inner' : 'front';
     const btn = document.getElementById('preview-mode-toggle');
     if (btn) {
         btn.classList.toggle('is-inner', previewMode === 'inner');
@@ -11,6 +11,10 @@ function togglePreviewMode() {
         btn.title = titleText;
         btn.setAttribute('aria-label', titleText);
     }
+}
+
+function togglePreviewMode() {
+    setPreviewMode(previewMode === 'front' ? 'inner' : 'front');
     if (typeof render === 'function') render();
     else renderCabinetPreview();
 }
@@ -105,11 +109,12 @@ function drawAcbCompartmentSvg(x, y, w, h, showZoning = true) {
 }
 
 function renderCabinetPreview(config, result) {
-    const root = document.getElementById('cabinet-preview-root');
-    if (!root) return;
+    const roots = Array.from(document.querySelectorAll('#cabinet-preview-root, #tier-preview-root'));
+    if (!roots.length) return;
+    const setAll = html => roots.forEach(root => { root.innerHTML = html; });
 
     if (!config) {
-        root.innerHTML = '';
+        setAll('');
         return;
     }
 
@@ -123,7 +128,7 @@ function renderCabinetPreview(config, result) {
 
     const key = `${h}x${w}x${d}`;
     if (!DB || !DB.frames[key]) {
-        root.innerHTML = `<span style="font-size:0.8rem; color:var(--text-muted);">Эскиз недоступен для данного типоразмера</span>`;
+        setAll(`<span style="font-size:0.8rem; color:var(--text-muted);">Эскиз недоступен для данного типоразмера</span>`);
         return;
     }
 
@@ -583,12 +588,12 @@ function renderCabinetPreview(config, result) {
         innerOrFrontSvg = interiorSvg + postsSvg;
     }
 
-    root.innerHTML = `
+    setAll(`
     <svg class="cabinet-svg" viewBox="0 0 ${vbW} ${vbH}" xmlns="http://www.w3.org/2000/svg">
     ${eyeboltsSvg}
     ${innerOrFrontSvg}
     ${plinthSvg}
     ${dimSvg}
     </svg>
-    `;
+    `);
 }

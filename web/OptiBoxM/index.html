@@ -7,13 +7,13 @@
   <title>Конфигуратор OptiBox M | КЭАЗ</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
-  <link rel="stylesheet" href="./style.css?v=2026-12-04-6">
+  <link rel="stylesheet" href="./style.css?v=2026-12-04-7">
 
   <!-- Иконка раздела OptiBox M -->
   <link rel="icon" type="image/png" href="../Icon-32Box.png" sizes="32x32">
   <link rel="shortcut icon" href="../Icon-32Box.png">
 
-  <script src="../theme-init.js?v=2026-12-04-6"></script>
+  <script src="../theme-init.js?v=2026-12-04-7"></script>
 </head>
 <body>
 
@@ -83,11 +83,11 @@
 
   <div class="main-grid">
     <nav class="pro-nav" id="pro-nav" aria-label="Разделы конфигуратора">
-      <button type="button" class="pro-nav__item is-active" data-section="corpus" onclick="showProSection('corpus')"><span class="pro-nav__num">1</span><span>Корпус и двери</span></button>
-      <button type="button" class="pro-nav__item" data-section="sectioning" onclick="showProSection('sectioning')"><span class="pro-nav__num">2</span><span>Секционирование</span><span class="pro-nav__badge" id="nav-sectioning-badge" hidden>!</span></button>
-      <button type="button" class="pro-nav__item" data-section="mounting" onclick="showProSection('mounting')"><span class="pro-nav__num">3</span><span>Монтаж</span></button>
-      <button type="button" class="pro-nav__item" data-section="cable" onclick="showProSection('cable')"><span class="pro-nav__num">4</span><span>Ввод кабеля</span></button>
-      <button type="button" class="pro-nav__item" data-section="door" onclick="showProSection('door')"><span class="pro-nav__num">5</span><span>Дверь и аксессуары</span></button>
+      <button type="button" class="pro-nav__item is-active" data-section="corpus" onclick="showProSection('corpus')"><span class="pro-nav__num">1</span><span class="pro-nav__label">Корпус и двери</span></button>
+      <button type="button" class="pro-nav__item" data-section="sectioning" onclick="showProSection('sectioning')"><span class="pro-nav__num">2</span><span class="pro-nav__label">Секционирование</span><span class="pro-nav__badge" id="nav-sectioning-badge" hidden>!</span></button>
+      <button type="button" class="pro-nav__item" data-section="mounting" onclick="showProSection('mounting')"><span class="pro-nav__num">3</span><span class="pro-nav__label">Монтаж</span></button>
+      <button type="button" class="pro-nav__item" data-section="cable" onclick="showProSection('cable')"><span class="pro-nav__num">4</span><span class="pro-nav__label">Ввод кабеля</span></button>
+      <button type="button" class="pro-nav__item" data-section="door" onclick="showProSection('door')"><span class="pro-nav__num">5</span><span class="pro-nav__label">Дверь и аксессуары</span></button>
     </nav>
     <!-- Левая колонка -->
     <div class="card">
@@ -593,12 +593,13 @@
   </div>
 
   <div class="drawer-overlay" id="tier-drawer-overlay" onclick="closeTierDrawer()"></div>
-  <aside class="drawer" id="tier-drawer" aria-hidden="true" aria-label="Редактор ярусов">
+  <aside class="drawer drawer--tiers" id="tier-drawer" aria-hidden="true" aria-label="Редактор ярусов">
     <div class="drawer__head">
       <span>Редактор ярусов</span>
       <button type="button" class="drawer__close" onclick="closeTierDrawer()" aria-label="Закрыть">×</button>
     </div>
     <div class="drawer__body">
+      <div class="tier-editor__controls">
               <!-- Кнопки быстрого добавления ярусов -->
               <div style="margin-bottom: 0.75rem;">
                 <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text); margin-bottom: 0.35rem;">
@@ -685,15 +686,23 @@
                 </div>
                 <div id="tier-stack-list" class="tier-stack-list"></div>
               </div>
+      </div>
+      <div class="tier-editor__preview">
+        <div class="tier-editor__preview-head">
+          <span>Эскиз · внутренний монтаж</span>
+          <span class="tier-editor__preview-note">обновляется при изменении ярусов</span>
+        </div>
+        <div id="tier-preview-root" class="tier-preview-root"></div>
+      </div>
     </div>
   </aside>
 
   <div id="toast" class="toast">Скопировано в буфер обмена!</div>
 
-  <script src="../src/modules/utils/settings.js?v=2026-12-04-6"></script>
-  <script src="./bom.js?v=2026-12-04-6"></script>
-  <script src="./preview.js?v=2026-12-04-6"></script>
-  <script src="./export.js?v=2026-12-04-6"></script>
-  <script src="./app.js?v=2026-12-04-6"></script>
+  <script src="../src/modules/utils/settings.js?v=2026-12-04-7"></script>
+  <script src="./bom.js?v=2026-12-04-7"></script>
+  <script src="./preview.js?v=2026-12-04-7"></script>
+  <script src="./export.js?v=2026-12-04-7"></script>
+  <script src="./app.js?v=2026-12-04-7"></script>
 </body>
 </html>

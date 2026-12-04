@@ -106,18 +106,27 @@ function openTierDrawer() {
   drawer.setAttribute('aria-hidden', 'false');
   overlay.classList.add('is-open');
   document.body.classList.add('drawer-open');
+  if (tierPreviewPrevMode === null) tierPreviewPrevMode = previewMode;
+  if (typeof setPreviewMode === 'function') setPreviewMode('inner');
   renderTierList();
+  render();
 }
 
 function closeTierDrawer() {
   const drawer = document.getElementById('tier-drawer');
   const overlay = document.getElementById('tier-drawer-overlay');
+  const wasOpen = !!drawer?.classList.contains('is-open');
   if (drawer) {
     drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
   }
   if (overlay) overlay.classList.remove('is-open');
   document.body.classList.remove('drawer-open');
+  if (wasOpen && tierPreviewPrevMode !== null) {
+    if (typeof setPreviewMode === 'function') setPreviewMode(tierPreviewPrevMode);
+    tierPreviewPrevMode = null;
+    render();
+  }
 }
 
 function initAccordions() {
@@ -222,6 +231,7 @@ function onCableCompChange() {
 
 var currentMode = 'basic';
 var previewMode = 'front';
+let tierPreviewPrevMode = null;
 var basicSideRailsQty = 4;
 var basicCrossRailsQty = 2;
 
