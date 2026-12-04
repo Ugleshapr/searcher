@@ -7,13 +7,13 @@
   <title>Конфигуратор OptiBox M | КЭАЗ</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
-  <link rel="stylesheet" href="./style.css?v=2026-12-04-17">
+  <link rel="stylesheet" href="./style.css?v=2026-12-04-18">
 
   <!-- Иконка раздела OptiBox M -->
   <link rel="icon" type="image/png" href="../Icon-32Box.png" sizes="32x32">
   <link rel="shortcut icon" href="../Icon-32Box.png">
 
-  <script src="../theme-init.js?v=2026-12-04-17"></script>
+  <script src="../theme-init.js?v=2026-12-04-18"></script>
 </head>
 <body>
 
@@ -77,6 +77,10 @@
             <option value="active">Активный шкаф</option>
           </select>
         </label>
+        <span class="lineup-positions" id="lineup-positions">0 поз.</span>
+        <button type="button" class="lineup-copy" id="btn-main-copy" onclick="copyFullSpec(event)">
+          <i class="fa-regular fa-copy"></i> Скопировать
+        </button>
         <button type="button" class="lineup-export" id="btn-export-xlsx" onclick="exportLineupXlsx()" title="Скачать XLSX со сводной и спецификациями по шкафам">
           XLSX
         </button>
@@ -104,7 +108,7 @@
       <div class="basic-wizard" id="basic-wizard">
         <button type="button" class="basic-wizard__step is-active" data-step="1" onclick="setBasicStep(1)">1. Габариты</button>
         <button type="button" class="basic-wizard__step" data-step="2" onclick="setBasicStep(2)">2. Дверь и монтаж</button>
-        <button type="button" class="basic-wizard__step" data-step="3" onclick="setBasicStep(3)">3. Результат</button>
+
       </div>
 
       <section class="cabinet-params" id="cabinet-params">
@@ -235,10 +239,6 @@
         </div>
       </div>
 
-      </div>
-
-      <div id="basic-step-3" class="basic-step">
-        <div class="basic-result-note" id="basic-summary">Спецификация активного шкафа справа. Проверьте позиции и скопируйте или выгрузите XLSX.</div>
       </div>
 
       <!-- Аккордеоны PRO-режима -->
@@ -545,15 +545,6 @@
         </div>
       </div>
 
-      <div class="action-bar" id="action-bar">
-        <span class="action-bar__count" id="action-count">0 позиций</span>
-        <button class="btn-main" id="btn-main-copy" onclick="copyFullSpec(event)">
-          <i class="fa-regular fa-copy"></i> Скопировать
-        </button>
-        <button class="btn-secondary action-bar__xlsx" type="button" onclick="exportLineupXlsx()">
-          <i class="fa-solid fa-file-excel"></i> XLSX
-        </button>
-      </div>
     </div>
 
     <!-- Правая колонка: спецификация и эскиз -->
@@ -738,10 +729,10 @@
 
   <div id="toast" class="toast">Скопировано в буфер обмена!</div>
 
-  <script src="../src/modules/utils/settings.js?v=2026-12-04-17"></script>
-  <script src="./bom.js?v=2026-12-04-17"></script>
-  <script src="./preview.js?v=2026-12-04-17"></script>
-  <script src="./export.js?v=2026-12-04-17"></script>
-  <script src="./app.js?v=2026-12-04-17"></script>
+  <script src="../src/modules/utils/settings.js?v=2026-12-04-18"></script>
+  <script src="./bom.js?v=2026-12-04-18"></script>
+  <script src="./preview.js?v=2026-12-04-18"></script>
+  <script src="./export.js?v=2026-12-04-18"></script>
+  <script src="./app.js?v=2026-12-04-18"></script>
 </body>
 </html>
