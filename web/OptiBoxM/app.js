@@ -1285,7 +1285,7 @@ function setRightView(view) {
   if (activeBtn) activeBtn.classList.add('active');
 
   if (specCard) specCard.style.display = currentRightView === 'spec' ? 'block' : 'none';
-  if (previewCard) previewCard.style.display = currentRightView === 'preview' ? 'flex' : 'none';
+  if (previewCard) previewCard.style.display = currentRightView === 'preview' ? 'block' : 'none';
   document.body.classList.toggle('view-preview', currentRightView === 'preview');
 }
 
