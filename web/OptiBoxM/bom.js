@@ -24,6 +24,8 @@
   // Стек ярусов не может выйти за пределы стойки ФБ.
   const MANDATORY_PLASTIC_HEIGHT = 150;
 
+  const SINGLE_ROW_POST = { 1800: '419235', 2000: '419236', 2200: '419237' };
+
   // Временные правила подбора (подтверждаются/правятся по фидбеку КЭАЗ).
   // Пластрон шинной сборки: глухие 419392–419395/419924 (карта в data.json).
   // Секционная перемычка: на каждый стык дверей/панелей + 1.
@@ -136,10 +138,14 @@
     // connectors — количество соединительных комплектов, которые добавляет
     // этот шкаф. Для линейки из N шкафов всего должно быть N − 1:
     // комплект добавляет каждый шкаф, кроме последнего.
-    if (config.lineup === 'middle') return { connectors: 1, exposedSides: 0 };
-    if (config.lineup === 'left') return { connectors: 1, exposedSides: 1 };
-    if (config.lineup === 'right') return { connectors: 0, exposedSides: 1 };
-    return { connectors: 0, exposedSides: config.hasSides === false ? 0 : 1 };
+    // exposedSides — комплект боковых панелей корпуса (в артикуле 2 панели),
+    // он один на сборку и закрепляется за первым шкафом.
+    // plinthSides — комплект боковых панелей цоколя (2 панели), тоже один на сборку.
+    if (config.lineup === 'middle') return { connectors: 1, exposedSides: 0, plinthSides: 0 };
+    if (config.lineup === 'left') return { connectors: 1, exposedSides: 1, plinthSides: 1 };
+    if (config.lineup === 'right') return { connectors: 0, exposedSides: 0, plinthSides: 0 };
+    const singleSides = config.hasSides === false ? 0 : 1;
+    return { connectors: 0, exposedSides: singleSides, plinthSides: singleSides };
   }
 
   function frameKey(config) {
@@ -160,8 +166,10 @@
     const mandatory = external ? 0 : MANDATORY_PLASTIC_HEIGHT;
     // Пластроны выпускаются с шагом 50 мм; округляем вниз, чтобы автозаполнение
     // всегда могло закрыть остаток без «дыры» 17 мм.
-    const rawMax = postHeight ? Math.max(postHeight - mandatory, 0) : null;
-    const max = rawMax == null ? null : Math.floor(rawMax / 50) * 50;
+    // Excel: свободная высота = высота шкафа − 400 мм (шинный отсек).
+    // Стойка ФБ и обязательные 150 мм остаются в подсказке, но не уменьшают лимит.
+    const rawMax = Math.max(c.h - 400, 0);
+    const max = postHeight ? Math.floor(rawMax / 50) * 50 : null;
     return {
       category: category,
       postArt: postArt,
@@ -225,12 +233,12 @@
       } else {
         const used = c.tiers.reduce((sum, t) => sum + t.height, 0);
         if (used > cap.max) {
-          errors.push('Стек ярусов ' + used + ' мм превышает допустимые ' + cap.max + ' мм (стойка ФБ ' + cap.postHeight + ' мм, обязательные ' + cap.mandatoryHeight + ' мм).');
+          errors.push('Стек ярусов ' + used + ' мм превышает свободную высоту ' + cap.max + ' мм (высота шкафа − 400 мм).');
         }
       }
       const hasDin = c.tiers.some(t => t.type === 'din150' || t.type === 'din200');
       if (hasDin && ![600, 800, 1000].includes(effectiveWidth)) {
-        errors.push('Комплекты DIN выпускаются только для ширины 600/800/1000 мм (сейчас ' + effectiveWidth + ' мм).');
+        warnings.push('Комплекты DIN выпускаются только для ширины 600/800/1000 мм (сейчас ' + effectiveWidth + ' мм).');
       }
       if (c.tiers.some(t => t.type === 'sectional_door') && !external) {
         warnings.push('Секционная дверь обычно используется во внешней системе.');
@@ -331,7 +339,7 @@
       warnings.push('Для выбранной степени секционирования добавьте функциональные блоки: разделители и ограждения не рассчитаны.');
     }
 
-    if (high && !busSelected) {
+    if (high) {
       if (!is2x) {
         const mountDepth = c.d - c.fbDepth + 50;
         let mountMissing = false;
@@ -348,6 +356,9 @@
             compAdded = true;
           }
         }
+        const comp = Object.entries(sec.mountingGuards || {})
+          .find(([key]) => key.endsWith('|' + mountDepth))?.[1]?.comp;
+        if (!compAdded && comp) add('sectioning', comp, 1, suffix);
         if (mountMissing) {
           warnings.push('Для части ярусов нет монтажного ограждения сборной шины под выбранные глубины.');
         }
@@ -367,10 +378,14 @@
             compAdded = true;
           }
         }
+        const comp = Object.entries(sec.busbarGuards || {})
+          .find(([key]) => key.endsWith('|' + c.secondCabinetDepth))?.[1]?.comp;
+        if (!compAdded && comp) add('sectioning', comp, 1, suffix);
         if (guardMissing) {
           warnings.push('Для части ярусов нет бокового ограждения сборной шины под выбранную глубину второго шкафа.');
         }
-        if (totalBlocks > 0) add('sectioning', '419236', 1, suffix);
+        if (totalBlocks > 0) add('sectioning', SINGLE_ROW_POST[c.h], 1, suffix);
+        if (c.acb) add('added', db.cross_rails?.[c.d], 3, ' · второй шкаф');
       }
 
       if (c.sectioningForm === '4b') {
@@ -388,7 +403,7 @@
         warnings.push('Двустороннее обслуживание: второй шкаф добавлен без функциональных блоков — проверьте, нужен ли он пустым.');
       }
       addDerivedCabinet(c, db, add, warnings, 'второй шкаф', c.w, c.secondCabinetDepth, {
-        door: false, rear: false, sides: true, plinthFrontBack: false, plinthSides: true, bayingQty: 2
+        door: false, rear: false, sides: false, plinthFrontBack: false, plinthSides: false, bayingQty: 1
       });
     }
     if (busSelected) {
@@ -450,10 +465,10 @@
         doorArt = null;
         if (dt === 'front_panels' || dt === 'sectional') {
           const compArt = c.compType === 'perf'
-            ? db.external_facades?.comp_front_perf?.[effectiveWidth]
-            : db.external_facades?.comp_front_blind?.[effectiveWidth];
+            ? db.external_facades?.comp_front_perf?.[c.w]
+            : db.external_facades?.comp_front_blind?.[c.w];
           add('base', compArt);
-          add('base', db.external_facades?.busbar_facade_200?.[effectiveWidth]);
+          add('base', db.external_facades?.busbar_facade_200?.[c.w]);
         }
       } else if (c.w === 1200 || dt === 'double') {
         doorArt = db.doors?.double?.[c.w]?.[c.h] || frame.door;
@@ -463,7 +478,7 @@
         doorArt = db.doors?.part_glass?.[c.w]?.[c.h] || frame.door;
       }
     }
-    if (doorArt) add('base', doorArt);
+    if (doorArt && !(c.mode === 'pro' && c.mountingType === 'modular' && c.cableWidth > 0)) add('base', doorArt);
     add('base', frame.rear_panel);
 
     // ---------- Боковины / соединительный комплект ----------
@@ -509,23 +524,30 @@
         } else {
           add('mounting', db.internal_mounting?.acb?.zoning?.[c.w]);
         }
-        const acbDepth = c.d <= 500 ? 400 : 600;
+        const acbDepth = c.fbDepth;
         const acbSide = ACB_SIDE_PANELS[acbH]?.[acbDepth] || ACB_SIDE_PANELS[acbH]?.[600];
         add('mounting', acbSide);
         if (c.mountingType !== 'modular' && c.d > 400) {
           add('mounting', db.internal_mounting?.acb?.posts?.[c.h]);
         }
-        // Полка/зонирование ACB требуют комплект поперечных реек.
-        add('mounting', db.cross_rails?.[c.d], 2);
+        // Полка/зонирование ACB требуют комплект поперечных реек 400 мм.
+        add('mounting', db.cross_rails?.[400], 2);
+
+        // Верхнее ограждение ФБ для отсека ACB (в дополнение к общему).
+        add('mounting', getGuard(db, 'upper', c.w, c.fbDepth));
 
         // Ограждение отсека ACB для одностороннего/двустороннего обслуживания.
-        if (c.serviceSide === 'both') {
+        if (!SECTIONING_HIGH.includes(c.sectioningForm)) {
+          // Для степеней до 2b отдельного ограждения ACB нет.
+        } else if (c.serviceSide === 'both') {
           const guard = db.internal_mounting?.acb?.guards_two?.[[acbH, c.w, 400, c.serviceCable].join('|')];
           if (guard) {
             add('mounting', guard);
           } else {
             warnings.push('Для двустороннего обслуживания ACB нет комплекта ограждения под выбранные габариты.');
           }
+        } else if (c.sectioningService === 'both') {
+          // Для 2x одностороннее ограждение ACB не добавляем.
         } else {
           const guard = db.internal_mounting?.acb?.guards_one?.[[acbH, c.w, c.d, c.serviceCable].join('|')];
           if (guard) {
@@ -534,6 +556,10 @@
             warnings.push('Для одностороннего обслуживания ACB нет комплекта ограждения под выбранные габариты.');
           }
         }
+      }
+
+      if (isAcb && external) {
+        add('mounting', db.external_facades?.sectional_doors?.[c.w]?.[acbH]);
       }
 
       if (c.mountingType === 'mp_2mm' || c.mountingType === 'mp_3mm') {
@@ -569,10 +595,12 @@
           add('mounting', db.internal_mounting?.busbar_plastron_200?.[effectiveWidth]);
         }
 
-        // Стойка ФБ нужна, только если шкаф глубже функционального блока.
+        // Рейка под стойку ФБ нужна всегда, когда шкаф глубже блока.
+        // Сама стойка — только если есть блоки, кроме DIN (как в Excel).
         if (c.d > c.fbDepth) {
-          add('mounting', capacity.postArt);
           add('mounting', db.cross_rails?.[c.d]);
+          const hasPost = c.tiers.some(t => t.type !== 'din150' && t.type !== 'din200');
+          if (hasPost) add('mounting', capacity.postArt);
         }
 
         const upperGuardDepth = SECTIONING_HIGH.includes(c.sectioningForm) ? c.d : c.fbDepth;
@@ -601,7 +629,7 @@
               const frontMap = tier.type === 'perf'
                 ? db.external_front_panels_perf
                 : db.external_front_panels;
-              art = frontMap?.[effectiveWidth]?.[tier.height];
+              art = frontMap?.[c.w]?.[tier.height];
             } else {
               const frontMap = tier.type === 'perf'
                 ? db.perf_plastrons
@@ -612,7 +640,7 @@
             sideArt = getFbSidePanel(tier.height, c.fbDepth);
             fbBlocksCount++;
           } else if (tier.type === 'sectional_door') {
-            art = db.external_facades?.sectional_doors?.[effectiveWidth]?.[tier.height];
+            art = db.external_facades?.sectional_doors?.[c.w]?.[tier.height];
             mpArt = db.partial_mounting_plates?.[effectiveWidth]?.[tier.height];
             sideArt = getFbSidePanel(tier.height, c.fbDepth);
             sectionalDoorCount++;
@@ -623,7 +651,7 @@
             fbBlocksCount++;
           }
 
-          if (!art) {
+          if (!art && !mpArt && !sideArt) {
             if (tier.type === 'sectional_door') sectionalDoorCount--;
             fbBlocksCount--;
             warnings.push('Для яруса «' + tier.type + ' ' + tier.height + ' мм» нет артикула в каталоге данных.');
@@ -634,13 +662,15 @@
           addMerged(fbSideMap, sideArt, 1);
         }
 
-        if (sectionalDoorCount > 0) {
-          addMerged(tierMap, db.external_facades?.sectional_baffle?.[effectiveWidth], sectionalBaffleQty(sectionalDoorCount));
+        if (external) {
+          const doorCount = sectionalDoorCount + (c.acb ? 1 : 0);
+          addMerged(tierMap, db.external_facades?.sectional_baffle?.[c.w], sectionalBaffleQty(doorCount));
         }
         if (fbBlocksCount > 0) {
           const lowerGuard = getGuard(db, 'lower', effectiveWidth, c.fbDepth);
+          const perBlock = (fbBlocksCount > 4 || c.acb) ? 1 : 2;
           for (let i = 1; i <= fbBlocksCount; i += 1) {
-            add('sectioning', lowerGuard, 1, ' · разделитель блоков (блок ' + i + ')');
+            add('sectioning', lowerGuard, perBlock, ' · разделитель блоков (блок ' + i + ')');
           }
         }
 
@@ -653,7 +683,10 @@
             warnings.push('Для глубины ' + c.d + ' мм нет отдельной стойки кабельного отсека, использована стойка 600 мм.');
           }
           add('mounting', postArt);
-          add('mounting', db.cable_compartment?.doors?.[c.h]?.[c.cableWidth]);
+          if ([200, 400, 600].includes(effectiveWidth)) {
+            add('mounting', db.cable_compartment?.doors?.[c.h]?.[c.cableWidth]);
+            add('mounting', db.cable_compartment?.doors?.[c.h]?.[effectiveWidth]);
+          }
         }
       }
 
@@ -667,11 +700,11 @@
     if (seismicPlinth) {
       add('plinth', db.seismic?.corners);
       add('plinth', db.seismic?.panels?.[c.w], 1, ' (передняя + задняя)');
-      if (lineup.exposedSides) add('plinth', db.seismic?.panels?.[c.d], 1, ' (боковые)');
+      if (lineup.plinthSides) add('plinth', db.seismic?.panels?.[c.d], 1, ' (боковые)');
     } else if (c.plinth !== '0') {
       add('plinth', db.plinth?.corners?.[c.plinth]);
       add('plinth', db.plinth?.['panels_' + c.plinth]?.[c.w], 1, ' (передняя + задняя)');
-      if (lineup.exposedSides) add('plinth', db.plinth?.['panels_' + c.plinth]?.[c.d], 1, ' (боковые)');
+      if (lineup.plinthSides) add('plinth', db.plinth?.['panels_' + c.plinth]?.[c.d], 1, ' (боковые)');
     }
 
     // ---------- Аксессуары ----------
@@ -776,12 +809,28 @@
     return map?.[c.w] || null;
   }
 
+  function mergeBomItems(target, items) {
+    const map = new Map();
+    for (const item of target) {
+      if (!map.has(item.art)) map.set(item.art, { art: item.art, name: item.name, qty: item.qty });
+      else map.get(item.art).qty += item.qty;
+    }
+    for (const item of items) {
+      if (!map.has(item.art)) map.set(item.art, { art: item.art, name: item.name, qty: 0 });
+      map.get(item.art).qty += item.qty;
+    }
+    target.length = 0;
+    target.push(...map.values());
+    return target;
+  }
+
   return {
     buildBom: buildBom,
     validateConfig: getConfigErrors,
     getTierCapacity: getTierCapacity,
     getEffectiveWidth: getEffectiveWidth,
     defaultFbDepth: defaultFbDepth,
-    normalizeConfig: normalizeConfig
+    normalizeConfig: normalizeConfig,
+    mergeBomItems: mergeBomItems
   };
 });

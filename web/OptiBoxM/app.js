@@ -1061,11 +1061,13 @@ function addStandardBlock() {
     addModularTier(purpose);
     return;
   }
-  const tier = addModularTier('blind', height);
+  const doorType = document.getElementById('sel-door-type')?.value || 'solid';
+  const blockType = doorType === 'sectional' ? 'sectional_door' : 'blind';
+  const tier = addModularTier(blockType, height);
   if (tier) {
     tier.name = purpose === 'free'
       ? `Свободное место ${height} мм (переднее закрытие)`
-      : `Функциональный блок ${height} мм (монтажная панель)`;
+      : `Функциональный блок ${height} мм (${blockType === 'sectional_door' ? 'секционная дверь' : 'монтажная панель'})`;
     renderTierList();
     renderStandardBlockList();
   }
@@ -1163,13 +1165,14 @@ function autoFillRemainingPlastrons() {
     return;
   }
 
+  const sectional = config.doorType === 'sectional';
   for (const itemH of solution) {
     const blindTier = {
       id: nextTierId++,
-      type: 'blind',
+      type: sectional ? 'sectional_door' : 'blind',
       height: itemH,
-      name: isExternal ? `Лицевая панель глухая ${itemH} мм` : `Пластрон глухой ${itemH} мм`,
-      badgeCls: 'tier-badge-blind'
+      name: sectional ? `Секционная дверь ${itemH} мм` : (isExternal ? `Лицевая панель глухая ${itemH} мм` : `Пластрон глухой ${itemH} мм`),
+      badgeCls: sectional ? 'tier-badge-din' : 'tier-badge-blind'
     };
 
     const acbIndex = modularTiers.findIndex(t => t.type === 'acb');
@@ -1366,9 +1369,7 @@ function updateModularHeightIndicator() {
     textEl.innerHTML = `<span>Занято: <strong>${used}</strong> из <strong>${total}</strong> мм</span><span>${pct}%</span>`;
   }
   if (subtextEl) {
-    subtextEl.innerHTML = cap.mandatoryHeight
-      ? `(стойка ФБ: ${cap.postHeight || '—'} мм, обязательные ${cap.mandatoryHeight} мм)`
-      : `(стойка ФБ: ${cap.postHeight || '—'} мм)`;
+    subtextEl.innerHTML = `(свободная высота: ${total} мм${cap.postHeight ? `, стойка ФБ: ${cap.postHeight} мм` : ''})`;
   }
   if (barEl) {
     barEl.style.width = `${Math.min(pct, 100)}%`;
@@ -2246,7 +2247,7 @@ function buildMergedBom() {
   lineupCabinets.forEach(cabinet => {
     const result = window.OptiboxBom.buildBom(cabinet, DB);
     ['base', 'mounting', 'plinth', 'accessories', 'sectioning', 'added'].forEach(section => {
-      mergeBomItems(sections[section], result.sections[section] || []);
+      window.OptiboxBom.mergeBomItems(sections[section], result.sections[section] || []);
     });
     (result.warnings || []).forEach(text => warnings.add(text));
     (result.errors || []).forEach(text => errors.add(text));
@@ -2257,20 +2258,6 @@ function buildMergedBom() {
     errors: Array.from(errors),
     meta: {}
   };
-}
-
-function mergeBomItems(target, items) {
-  const map = new Map();
-  for (const item of target) {
-    map.set(item.art + '\u0000' + item.name, { art: item.art, name: item.name, qty: 0 });
-  }
-  for (const item of items) {
-    const key = item.art + '\u0000' + item.name;
-    if (!map.has(key)) map.set(key, { art: item.art, name: item.name, qty: 0 });
-    map.get(key).qty += item.qty;
-  }
-  target.length = 0;
-  target.push(...map.values());
 }
 
 function renderPerCabinetSpecs(result) {
@@ -2399,7 +2386,7 @@ function buildExportSheets(prices) {
         const sum = price * item.qty;
         rows.push([title, item.name, item.art, item.qty, price, sum]);
         cabinetSum += sum;
-        const key = item.art + '\u0000' + item.name;
+        const key = item.art;
         if (!summary.has(key)) {
           summary.set(key, { group: title, name: item.name, art: item.art, qty: 0, price });
         }
