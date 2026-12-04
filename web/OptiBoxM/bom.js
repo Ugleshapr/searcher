@@ -133,7 +133,9 @@
   }
 
   function getLineup(config) {
-    if (config.mode !== 'pro') {
+    // Одиночный базовый шкаф может быть «не крайним» — тогда нужны
+    // боковины с другой стороны и соединительный комплект.
+    if (config.mode !== 'pro' && config.lineup === 'single') {
       return { joints: config.hasSides ? 0 : 1, exposedSides: config.hasSides ? 1 : 0 };
     }
     if (config.lineup === 'middle') return { joints: 2, exposedSides: 0 };
