@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { buildBom, validateConfig, getTierCapacity } = require('../web/OptiBoxM/bom.js');
+const { buildBom, validateConfig, getTierCapacity, mergeBomItems } = require('../web/OptiBoxM/bom.js');
 const db = require('../web/OptiBoxM/data.json');
 
 const BASE = {
@@ -115,7 +115,7 @@ test('internal modular: MP и боковины есть у каждого яру
   assert.ok(mounting.includes('419393'), 'пластрон шинной сборки 200x600 (глухой)');
   assert.ok(!mounting.includes('419433'), 'не перфорированный пластрон шинной сборки');
   assert.ok(mounting.includes('419183'), 'верхнее ограждение 600x400');
-  assert.equal(qtyIn(result, 'sectioning', '419208'), 3, 'по одному нижнему ограждению на блок');
+  assert.equal(qtyIn(result, 'sectioning', '419208'), 6, 'до 4 блоков — по два нижних ограждения на блок');
   assert.ok(!mounting.includes('419070'), 'не должно быть боковины 300x600');
   assert.ok(!mounting.includes('419184'), 'не должно быть ограждения 600x600');
 });
@@ -135,7 +135,7 @@ test('external modular: нет внутренних пластронов, ест
   assert.ok(mounting.includes('419109'), 'монтажная панель за дверью');
   assert.ok(mounting.includes('419069'), 'боковина ФБ');
   assert.equal(qty(result, '419345'), 2, 'перемычка: двери + 1');
-  assert.equal(qtyIn(result, 'sectioning', '419208'), 1, 'нижнее ограждение по блоку');
+  assert.equal(qtyIn(result, 'sectioning', '419208'), 2, 'нижнее ограждение: два на блок');
   assert.ok(!mounting.includes('419245'), 'нет стойки пластронной системы');
   assert.ok(!mounting.includes('419564'), 'нет компенсационного пластрона');
   assert.ok(!mounting.includes('419569'), 'нет доборов');
@@ -174,7 +174,7 @@ test('ACB + modular: стойка ФБ не дублируется', () => {
   assert.deepEqual(result.errors, []);
   assert.equal(qty(result, '419231'), 1);
   assert.equal(qty(result, '419233'), 0);
-  assert.ok(arts(result, 'mounting').includes('419092'), 'боковина ACB 600x600');
+  assert.ok(arts(result, 'mounting').includes('419091'), 'боковина ACB 600x400 по глубине ФБ');
 });
 
 test('кабельный отсек уменьшает ширину функционального блока', () => {
@@ -194,7 +194,7 @@ test('кабельный отсек уменьшает ширину функци
   assert.ok(mounting.includes('419108'), 'монтажная панель 300x400');
   assert.ok(mounting.includes('419069'), 'боковина 300x400');
   assert.ok(mounting.includes('419179'), 'верхнее ограждение 400x400');
-  assert.equal(qtyIn(result, 'sectioning', '419204'), 1, 'нижнее ограждение 400x400');
+  assert.equal(qtyIn(result, 'sectioning', '419204'), 2, 'нижнее ограждение 400x400: два на блок');
   assert.ok(mounting.includes('420046'), 'стойка кабельного отсека');
   assert.ok(mounting.includes('420056'), 'дверь кабельного отсека 200');
   assert.ok(!mounting.includes('419401'), 'не должно быть пластрона 300x600');
@@ -222,7 +222,8 @@ test('линейка: левый даёт связку, правый — нет'
     mode: 'pro', mountingType: 'modular', w: 800, d: 600, fbDepth: 400, lineup: 'right', tiers: []
   }), db);
   assert.deepEqual(right.errors, []);
-  assert.equal(qty(right, '419658'), 1, 'правая боковина');
+  assert.equal(qty(right, '419658'), 0, 'боковины уже в первом шкафу сборки');
+  assert.equal(qtyIn(right, 'plinth', '419692'), 0, 'комплект цоколя уже в первом шкафу сборки');
   assert.equal(qty(right, '419725'), 0, 'справа связки нет');
 });
 
@@ -271,6 +272,7 @@ test('ACB: одностороннее обслуживание добавляе�
     acb: true,
     acbHeight: 600,
     cableWidth: 400,
+    sectioningForm: '3b',
     serviceSide: 'front',
     tiers: [{ type: 'acb', height: 600 }]
   }), db);
@@ -286,6 +288,7 @@ test('ACB: двустороннее обслуживание добавляет 
     fbDepth: 400,
     acb: true,
     acbHeight: 600,
+    sectioningForm: '3b',
     serviceSide: 'both',
     serviceCable: 600,
     tiers: [{ type: 'acb', height: 600 }]
@@ -334,13 +337,14 @@ test('глубина 1200: каркас существует', () => {
   assert.ok(arts(result, 'base').includes('419677'));
 });
 
-test('лимит высоты считается по стойке ФБ', () => {
+test('лимит высоты считается по Excel: высота шкафа − 400 мм', () => {
   const internal = getTierCapacity(cfg({ mode: 'pro', mountingType: 'modular', doorType: 'solid', h: 2000 }), db);
   const external = getTierCapacity(cfg({ mode: 'pro', mountingType: 'modular', doorType: 'sectional', h: 2000 }), db);
   assert.equal(internal.postHeight, 1717);
-  assert.equal(internal.max, 1550);
+  assert.equal(internal.max, 1600);
   assert.equal(external.postHeight, 1667);
-  assert.equal(external.max, 1650);
+  assert.equal(external.max, 1600);
+  assert.equal(getTierCapacity(cfg({ mode: 'pro', mountingType: 'modular', h: 1600 }), db).max, null);
 });
 
 test('карман 800 учитывает двустворчатую дверь', () => {
@@ -541,10 +545,10 @@ test('разделители блоков лежат в секционирова
   assert.ok(labels.some(name => name.includes('блок 6')));
 });
 
-test('высокая степень без блоков не добавляет секционные элементы и предупреждает', () => {
+test('высокая степень без блоков добавляет только компенсатор и предупреждает', () => {
   const result = buildBom(cfg({ ...SECTION_BASE, sectioningForm: '4b', tiers: [] }), db);
   assert.deepEqual(result.errors, []);
-  assert.equal(result.sections.sectioning.length, 0);
+  assert.deepEqual(result.sections.sectioning.map(item => item.art), ['419311']);
   assert.ok(result.warnings.some(text => text.includes('добавьте функциональные блоки')));
 });
 
@@ -608,4 +612,156 @@ test('секционирование: 3b+ выбирает верхнее огр
     assert.equal(qty(high, '419184'), 1, form + ': ограждение по глубине шкафа');
     assert.equal(qty(high, '419183'), 0);
   }
+});
+
+test('секционирование: больше 4 блоков — по одному нижнему ограждению на блок', () => {
+  const result = buildBom(cfg({
+    mode: 'pro',
+    mountingType: 'modular',
+    doorType: 'solid',
+    sectioningForm: '3a',
+    tiers: [
+      { type: 'blind', height: 200 },
+      { type: 'blind', height: 200 },
+      { type: 'blind', height: 200 },
+      { type: 'blind', height: 200 },
+      { type: 'blind', height: 200 }
+    ]
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(qtyIn(result, 'sectioning', '419208'), 5);
+});
+
+test('golden Excel: 600x600, 3b, 1x, блоки 4x200 + 2x300', () => {
+  const result = buildBom(cfg({
+    mode: 'pro',
+    w: 600,
+    d: 600,
+    fbDepth: 400,
+    mountingType: 'modular',
+    doorType: 'solid',
+    sectioningForm: '3b',
+    sectioningService: 'front',
+    tiers: [
+      { type: 'blind', height: 200 },
+      { type: 'blind', height: 200 },
+      { type: 'blind', height: 200 },
+      { type: 'blind', height: 200 },
+      { type: 'blind', height: 300 },
+      { type: 'blind', height: 300 }
+    ]
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(qty(result, '419184'), 1, 'верхнее ограждение по глубине шкафа');
+  assert.equal(qty(result, '419183'), 0);
+  assert.equal(qtyIn(result, 'sectioning', '419208'), 6, 'по одному нижнему ограждению на блок');
+  assert.equal(qtyIn(result, 'sectioning', '419275'), 4, 'монтажные ограждения 200');
+  assert.equal(qtyIn(result, 'sectioning', '419283'), 2, 'монтажные ограждения 300');
+  assert.equal(qtyIn(result, 'sectioning', '419311'), 1, 'компенсатор');
+});
+
+test('golden Excel: ACB 600, 3b, 1x', () => {
+  const result = buildBom(cfg({
+    mode: 'pro',
+    w: 600,
+    d: 600,
+    fbDepth: 400,
+    mountingType: 'modular',
+    doorType: 'solid',
+    sectioningForm: '3b',
+    sectioningService: 'front',
+    acb: true,
+    acbHeight: 600,
+    tiers: [{ type: 'acb', height: 600 }, { type: 'blind', height: 300 }]
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(qty(result, '419091'), 1, 'боковина ACB по глубине ФБ');
+  assert.equal(qty(result, '419092'), 0);
+  assert.equal(qty(result, '419184'), 1, 'верхнее ограждение по глубине шкафа');
+  assert.equal(qty(result, '419183'), 1, 'отдельное верхнее ограждение ACB');
+  assert.equal(qty(result, '419739'), 2, 'поперечные рейки ACB 400');
+  assert.equal(qty(result, '420017'), 1, 'ограждение ACB 1-ст.');
+});
+
+test('golden Excel: кабельный отсек 200 добавляет две двери и не теряет DIN', () => {
+  const result = buildBom(cfg({
+    mode: 'pro',
+    w: 600,
+    d: 600,
+    fbDepth: 400,
+    mountingType: 'modular',
+    doorType: 'solid',
+    sectioningForm: '3a',
+    cableWidth: 200,
+    tiers: [
+      { type: 'din150', height: 150 },
+      { type: 'din200', height: 200 }
+    ]
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(qty(result, '420056'), 1, 'дверь кабельного отсека 200');
+  assert.equal(qty(result, '420057'), 1, 'дверь кабельного отсека 400');
+  assert.ok(arts(result, 'mounting').includes('419063'), 'боковина DIN 150x400');
+  assert.ok(arts(result, 'mounting').includes('419093'), 'монтажная панель 150x400');
+  assert.ok(arts(result, 'mounting').includes('419098'), 'монтажная панель 200x400');
+  assert.ok(!arts(result, 'mounting').includes('419155'), 'нет DIN-комплекта 600');
+});
+
+test('2x: у второго шкафа нет боковых панелей цоколя', () => {
+  const result = buildBom(cfg({
+    ...SECTION_BASE,
+    sectioningService: 'both',
+    secondCabinetDepth: 600,
+    tiers: [{ type: 'blind', height: 300 }]
+  }), db);
+  assert.deepEqual(result.errors, []);
+  const added = result.sections.added.filter(item => item.name.includes('добавочный: второй шкаф'));
+  assert.ok(!added.some(item => item.art === '419692'), 'боковые панели цоколя только у первого шкафа');
+  assert.ok(!added.some(item => item.art === '419658'), 'боковые панели корпуса только у первого шкафа');
+});
+
+test('сводная спецификация суммирует количество по артикулу', () => {
+  const target = [];
+  mergeBomItems(target, [{ art: '419692', name: 'Панель цоколя', qty: 1 }]);
+  mergeBomItems(target, [{ art: '419692', name: 'Панель цоколя · второй шкаф', qty: 2 }]);
+  assert.equal(target.length, 1);
+  assert.equal(target[0].qty, 3);
+});
+
+test('2x: стойка однорядная зависит от высоты шкафа', () => {
+  const base = {
+    ...SECTION_BASE,
+    w: 600,
+    d: 600,
+    fbDepth: 400,
+    sectioningForm: '3b',
+    sectioningService: 'both',
+    secondCabinetDepth: 600,
+    tiers: [{ type: 'blind', height: 300 }]
+  };
+  const h1800 = buildBom(cfg({ ...base, h: 1800 }), db);
+  assert.ok(arts(h1800, 'sectioning').includes('419235'));
+  assert.ok(!arts(h1800, 'sectioning').includes('419236'));
+
+  const h2200 = buildBom(cfg({ ...base, h: 2200 }), db);
+  assert.ok(arts(h2200, 'sectioning').includes('419237'));
+  assert.ok(!arts(h2200, 'sectioning').includes('419236'));
+});
+
+test('верхнее ограждение 1200x800 для высокой степени', () => {
+  const result = buildBom(cfg({
+    mode: 'pro',
+    h: 2200,
+    w: 1200,
+    d: 800,
+    fbDepth: 400,
+    mountingType: 'modular',
+    doorType: 'solid',
+    sectioningForm: '3b',
+    sectioningService: 'front',
+    tiers: [{ type: 'blind', height: 300 }]
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(qty(result, '419197'), 1, 'ограждение 1200x800');
+  assert.equal(qty(result, '419195'), 0);
 });
