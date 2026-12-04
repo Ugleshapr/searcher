@@ -7,13 +7,13 @@
   <title>Конфигуратор OptiBox M | КЭАЗ</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
-  <link rel="stylesheet" href="./style.css?v=2026-12-04-21">
+  <link rel="stylesheet" href="./style.css?v=2026-12-04-22">
 
   <!-- Иконка раздела OptiBox M -->
   <link rel="icon" type="image/png" href="../Icon-32Box.png" sizes="32x32">
   <link rel="shortcut icon" href="../Icon-32Box.png">
 
-  <script src="../theme-init.js?v=2026-12-04-21"></script>
+  <script src="../theme-init.js?v=2026-12-04-22"></script>
 </head>
 <body>
 
@@ -422,6 +422,31 @@
                 </div>
                 <button type="button" class="btn-tier-edit" onclick="openTierDrawer()">Редактировать</button>
               </div>
+
+              <div class="standard-block-editor" id="standard-block-editor">
+                <div class="standard-block-add">
+                  <select id="sel-std-block-h" aria-label="Высота функционального блока">
+                    <option value="150">150 мм</option>
+                    <option value="200" selected>200 мм</option>
+                    <option value="250">250 мм</option>
+                    <option value="300">300 мм</option>
+                    <option value="350">350 мм</option>
+                    <option value="400">400 мм</option>
+                    <option value="450">450 мм</option>
+                    <option value="500">500 мм</option>
+                    <option value="550">550 мм</option>
+                    <option value="600">600 мм</option>
+                  </select>
+                  <select id="sel-std-block-purpose" aria-label="Назначение функционального блока">
+                    <option value="panel">Оборудование на монтажной панели</option>
+                    <option value="free">Свободное место / закрытие</option>
+                    <option value="din150">DIN 150</option>
+                    <option value="din200">DIN 200</option>
+                  </select>
+                  <button type="button" class="btn-tier-add" onclick="addStandardBlock()"><i class="fa-solid fa-plus"></i> Блок</button>
+                </div>
+                <div class="standard-block-list" id="standard-block-list"></div>
+              </div>
             </div>
 
             <!-- Независимый отсек OptiMat A -->
@@ -723,10 +748,10 @@
 
   <div id="toast" class="toast">Скопировано в буфер обмена!</div>
 
-  <script src="../src/modules/utils/settings.js?v=2026-12-04-21"></script>
-  <script src="./bom.js?v=2026-12-04-21"></script>
-  <script src="./preview.js?v=2026-12-04-21"></script>
-  <script src="./export.js?v=2026-12-04-21"></script>
-  <script src="./app.js?v=2026-12-04-21"></script>
+  <script src="../src/modules/utils/settings.js?v=2026-12-04-22"></script>
+  <script src="./bom.js?v=2026-12-04-22"></script>
+  <script src="./preview.js?v=2026-12-04-22"></script>
+  <script src="./export.js?v=2026-12-04-22"></script>
+  <script src="./app.js?v=2026-12-04-22"></script>
 </body>
 </html>
