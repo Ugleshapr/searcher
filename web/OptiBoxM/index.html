@@ -7,13 +7,13 @@
   <title>Конфигуратор OptiBox M | КЭАЗ</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
-  <link rel="stylesheet" href="./style.css?v=2026-12-04-9">
+  <link rel="stylesheet" href="./style.css?v=2026-12-04-10">
 
   <!-- Иконка раздела OptiBox M -->
   <link rel="icon" type="image/png" href="../Icon-32Box.png" sizes="32x32">
   <link rel="shortcut icon" href="../Icon-32Box.png">
 
-  <script src="../theme-init.js?v=2026-12-04-9"></script>
+  <script src="../theme-init.js?v=2026-12-04-10"></script>
 </head>
 <body>
 
@@ -277,7 +277,7 @@
           <div class="accordion-body">
             <div class="form-group" style="margin-bottom: 0.9rem;">
               <label>Степень секционирования</label>
-              <select id="sel-sectioning-form" onchange="render()">
+              <select id="sel-sectioning-form" onchange="onSectioningChange()">
                 <option value="1">1</option>
                 <option value="2a">2a</option>
                 <option value="2b">2b</option>
@@ -286,14 +286,48 @@
                 <option value="4a">4a</option>
                 <option value="4b">4b</option>
               </select>
+              <div class="sectioning-degree-note" id="sectioning-degree-note"></div>
             </div>
             <div class="form-group" style="margin-bottom: 0.9rem;">
               <label>Обслуживание шкафа</label>
-              <select id="sel-sectioning-service" onchange="render()">
+              <select id="sel-sectioning-service" onchange="onSectioningServiceChange()">
                 <option value="front" selected>Одностороннее</option>
                 <option value="both">Двустороннее</option>
               </select>
             </div>
+
+            <div class="sectioning-added-box" id="sectioning-added-box">
+              <div class="sectioning-added-box__title">Добавочные шкафы</div>
+              <div class="form-group" id="box-second-cabinet" style="display: none; margin-bottom: 0.75rem;">
+                <label>Глубина второго шкафа</label>
+                <select id="sel-second-cabinet-depth" onchange="onSectioningChange()">
+                  <option value="0" selected>Не требуется</option>
+                  <option value="400">400 мм</option>
+                  <option value="600">600 мм</option>
+                  <option value="800">800 мм</option>
+                </select>
+              </div>
+              <div class="form-group" id="box-bus-cabinet" style="margin-bottom: 0.75rem;">
+                <label>Шинный шкаф — ширина</label>
+                <select id="sel-bus-cabinet-width" onchange="onSectioningChange()">
+                  <option value="0" selected>Не требуется</option>
+                  <option value="300">300 мм</option>
+                  <option value="400">400 мм</option>
+                  <option value="600">600 мм</option>
+                </select>
+              </div>
+              <div class="form-group" id="box-cable-cabinet" style="margin-bottom: 0.65rem;">
+                <label>Кабельный шкаф — ширина</label>
+                <select id="sel-cable-cabinet-width" onchange="onSectioningChange()">
+                  <option value="0" selected>Не требуется</option>
+                  <option value="300">300 мм</option>
+                  <option value="400">400 мм</option>
+                  <option value="600">600 мм</option>
+                </select>
+              </div>
+              <div class="sectioning-added-summary" id="sectioning-added-summary">Добавочные шкафы не выбраны.</div>
+            </div>
+
             <div id="sectioning-note" class="sectioning-note" style="display: none;"></div>
             <!-- Внутренний кабельный отсек (Правило 15) -->
             <div class="form-group" id="box-cable-comp" style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed var(--border);">
@@ -699,10 +733,10 @@
 
   <div id="toast" class="toast">Скопировано в буфер обмена!</div>
 
-  <script src="../src/modules/utils/settings.js?v=2026-12-04-9"></script>
-  <script src="./bom.js?v=2026-12-04-9"></script>
-  <script src="./preview.js?v=2026-12-04-9"></script>
-  <script src="./export.js?v=2026-12-04-9"></script>
-  <script src="./app.js?v=2026-12-04-9"></script>
+  <script src="../src/modules/utils/settings.js?v=2026-12-04-10"></script>
+  <script src="./bom.js?v=2026-12-04-10"></script>
+  <script src="./preview.js?v=2026-12-04-10"></script>
+  <script src="./export.js?v=2026-12-04-10"></script>
+  <script src="./app.js?v=2026-12-04-10"></script>
 </body>
 </html>

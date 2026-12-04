@@ -106,6 +106,9 @@
       serviceCable: Number(c.serviceCable) || (c.serviceSide === 'both' ? 600 : 400),
       fbDepth: Number(c.fbDepth) || defaultFbDepth(d),
       cableWidth: Number(c.cableWidth) || 0,
+      secondCabinetDepth: [0, 400, 600, 800].includes(Number(c.secondCabinetDepth)) ? Number(c.secondCabinetDepth) : 0,
+      busCabinetWidth: [0, 300, 400, 600].includes(Number(c.busCabinetWidth)) ? Number(c.busCabinetWidth) : 0,
+      cableCabinetWidth: [0, 300, 400, 600].includes(Number(c.cableCabinetWidth)) ? Number(c.cableCabinetWidth) : 0,
       mpTraverses: !!c.mpTraverses,
       seismicPlinth: !!c.seismicPlinth,
       seismicAmp: !!c.seismicAmp,
@@ -189,6 +192,9 @@
       errors.push('Недопустимая ширина кабельного отсека.');
     }
     if (c.cableWidth > 0) {
+      if (c.cableWidth === 600) {
+        warnings.push('Внутренний кабельный отсек 600 мм не поддерживается новым подбором: выберите 200 или 400 мм.');
+      }
       if (c.mode !== 'pro' || c.mountingType !== 'modular') {
         warnings.push('Кабельный отсек учитывается только в продвинутой модульной системе.');
       }
@@ -258,6 +264,14 @@
     }
     if (c.sectioningService === 'both') {
       warnings.push('Двустороннее обслуживание: нужна вторая секция/кабельный шкаф; проверьте ACB и секционирование.');
+      if (![400, 600, 800].includes(c.secondCabinetDepth)) {
+        warnings.push('Двустороннее обслуживание: выберите глубину второго шкафа.');
+      }
+      if (c.busCabinetWidth > 0 || c.cableCabinetWidth > 0) {
+        warnings.push('Шинный и кабельный шкафы доступны для одностороннего обслуживания.');
+      }
+    } else if (c.secondCabinetDepth) {
+      warnings.push('Глубина второго шкафа используется только для двустороннего обслуживания.');
     }
     return { errors: errors, warnings: warnings, meta: {
       effectiveWidth: effectiveWidth,
@@ -266,9 +280,125 @@
     } };
   }
 
+  const SECTIONING_HIGH = ['3b', '4a', '4b'];
+  const SECTIONING_HEIGHTS = [150, 200, 250, 300, 350, 400, 450, 500, 550, 600];
+
+  function getSectioningCounts(c) {
+    const counts = {};
+    for (const tier of c.tiers || []) {
+      if (tier.type === 'acb') continue;
+      const h = Number(tier.height);
+      if (!SECTIONING_HEIGHTS.includes(h)) continue;
+      counts[h] = (counts[h] || 0) + 1;
+    }
+    return counts;
+  }
+
+  function addDerivedCabinet(c, db, add, warnings, label, width, depth, opts) {
+    const key = c.h + 'x' + width + 'x' + depth;
+    const frame = db?.frames?.[key];
+    const suffix = ' · добавочный: ' + label;
+    if (!frame) {
+      warnings.push('Для добавочного шкафа «' + label + '» нет каркаса ' + key + '.');
+      return;
+    }
+    add('added', frame.roof_base, 1, suffix);
+    add('added', frame.posts, 1, suffix);
+    if (opts.door) add('added', frame.door, 1, suffix);
+    if (opts.rear) add('added', frame.rear_panel, 1, suffix);
+    if (opts.sides) add('added', frame.side_panels, 1, suffix);
+    if (String(c.plinth) !== '0') {
+      add('added', db.plinth?.corners?.[c.plinth], 1, suffix);
+      if (opts.plinthFrontBack) add('added', db.plinth?.['panels_' + c.plinth]?.[width], 1, suffix);
+      if (opts.plinthSides) add('added', db.plinth?.['panels_' + c.plinth]?.[depth], 1, suffix);
+    }
+    add('added', db.accessories?.eyebolts, 1, suffix);
+    add('added', db.accessories?.baying_kit, opts.bayingQty || 1, suffix);
+  }
+
+  function addSectioningItems(c, db, sections, add, warnings) {
+    if (c.mode !== 'pro') return;
+    const counts = getSectioningCounts(c);
+    const totalBlocks = Object.values(counts).reduce((sum, qty) => sum + qty, 0);
+    const is2x = c.sectioningService === 'both';
+    const hasSecond = is2x && [400, 600, 800].includes(c.secondCabinetDepth);
+    const busSelected = !is2x && c.busCabinetWidth > 0;
+    const cableSelected = !is2x && c.cableCabinetWidth > 0;
+    const sec = db.sectioning || {};
+    const suffix = ' · секционирование';
+
+    if (SECTIONING_HIGH.includes(c.sectioningForm) && !busSelected) {
+      if (!is2x) {
+        const mountDepth = c.d - c.fbDepth + 50;
+        let mountMissing = false;
+        let compAdded = false;
+        for (const [height, qty] of Object.entries(counts)) {
+          const map = sec.mountingGuards?.[height + '|' + mountDepth];
+          if (!map) {
+            mountMissing = true;
+            continue;
+          }
+          add('sectioning', map.side, qty, suffix);
+          if (!compAdded && map.comp) {
+            add('sectioning', map.comp, 1, suffix);
+            compAdded = true;
+          }
+        }
+        if (mountMissing) {
+          warnings.push('Для части ярусов нет монтажного ограждения сборной шины под выбранные глубины.');
+        }
+      } else if (hasSecond) {
+        let guardMissing = false;
+        let compAdded = false;
+        for (const [height, qty] of Object.entries(counts)) {
+          const map = sec.busbarGuards?.[height + '|' + c.secondCabinetDepth];
+          if (!map) {
+            guardMissing = true;
+            continue;
+          }
+          add('sectioning', map.side, qty, suffix);
+          add('sectioning', map.telescopic, qty, suffix);
+          if (!compAdded && map.comp) {
+            add('sectioning', map.comp, 1, suffix);
+            compAdded = true;
+          }
+        }
+        if (guardMissing) {
+          warnings.push('Для части ярусов нет бокового ограждения сборной шины под выбранную глубину второго шкафа.');
+        }
+        if (totalBlocks > 0) add('sectioning', '419236', 1, suffix);
+      }
+
+      if (c.sectioningForm === '4b') {
+        const boxes = sec.terminalBoxes?.[is2x ? 'rear' : 'side'] || {};
+        for (const [height, qty] of Object.entries(counts)) {
+          const art = boxes[height];
+          if (art) add('sectioning', art, qty, suffix);
+          else if (Number(height) <= 400) warnings.push('Для яруса ' + height + ' мм нет коммутационной коробки.');
+        }
+      }
+    }
+
+    if (hasSecond) {
+      addDerivedCabinet(c, db, add, warnings, 'второй шкаф', c.w, c.secondCabinetDepth, {
+        door: false, rear: false, sides: true, plinthFrontBack: false, plinthSides: true, bayingQty: 2
+      });
+    }
+    if (busSelected) {
+      addDerivedCabinet(c, db, add, warnings, 'шинный шкаф', c.busCabinetWidth, c.d, {
+        door: true, rear: true, sides: false, plinthFrontBack: true, plinthSides: false, bayingQty: 1
+      });
+    }
+    if (cableSelected) {
+      addDerivedCabinet(c, db, add, warnings, 'кабельный шкаф', c.cableCabinetWidth, c.d, {
+        door: true, rear: true, sides: false, plinthFrontBack: true, plinthSides: false, bayingQty: 1
+      });
+    }
+  }
+
   function buildBom(input, db) {
     const c = normalizeConfig(input);
-    const sections = { base: [], mounting: [], plinth: [], accessories: [] };
+    const sections = { base: [], mounting: [], plinth: [], accessories: [], sectioning: [], added: [] };
     const check = getConfigErrors(c, db);
     const warnings = check.warnings.slice();
     const errors = check.errors.slice();
@@ -569,7 +699,9 @@
       if (c.doorRails) add('accessories', db.cable_and_service?.door_rails?.[c.w]);
     }
 
-    ['base', 'mounting', 'plinth', 'accessories'].forEach(section => {
+    addSectioningItems(c, db, sections, add, warnings);
+
+    ['base', 'mounting', 'plinth', 'accessories', 'sectioning', 'added'].forEach(section => {
       sections[section] = mergeIdentical(sections[section]);
     });
 

@@ -80,3 +80,5 @@ jobs:
 
       - name: OptiBox data check
         run: python3 automation/optibox/build_data.py --check
+      - name: Check OptiBox sectioning maps
+        run: python3 automation/optibox/build_sectioning.py --check

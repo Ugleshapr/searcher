@@ -49,6 +49,8 @@ async function init() {
   updateFbDepthOptions();
   updateCableCompartmentOptions();
   updateServiceCableOptions();
+  updateSectioningControls();
+  updateSectioningDegreeNote();
   updateLineupVisibility();
   initAccordions();
   initProRail();
@@ -212,18 +214,21 @@ function updateCableCompartmentOptions() {
   if (!wEl || !sel) return;
   const w = parseInt(wEl.value) || 800;
   const current = parseInt(sel.value) || 0;
-  const allowed = [0, 200, 400, 600].filter(v => {
+  const allowed = [0, 200, 400].filter(v => {
     if (v === 0) return true;
     const rest = w - v;
     return rest >= 400 && [400, 600, 800, 1000, 1200].includes(rest);
   });
-  sel.innerHTML = [
+  const options = [
     { value: '0', label: 'Не требуется' },
     { value: '200', label: 'Отсек шириной 200 мм (полноразмерная секционная дверь)' },
-    { value: '400', label: 'Отсек шириной 400 мм (полноразмерная секционная дверь)' },
-    { value: '600', label: 'Отсек шириной 600 мм (полноразмерная секционная дверь)' }
-  ].map(o => `<option value="${o.value}" ${allowed.includes(Number(o.value)) ? '' : 'disabled'}>${o.label}</option>`).join('');
-  sel.value = String(allowed.includes(current) ? current : 0);
+    { value: '400', label: 'Отсек шириной 400 мм (полноразмерная секционная дверь)' }
+  ];
+  if (current === 600) {
+    options.push({ value: '600', label: '600 мм (не поддерживается новым подбором)', disabled: true });
+  }
+  sel.innerHTML = options.map(o => `<option value="${o.value}" ${o.disabled || !allowed.includes(Number(o.value)) ? 'disabled' : ''}>${o.label}</option>`).join('');
+  sel.value = String(allowed.includes(current) || current === 600 ? current : 0);
 }
 
 function onCableCompChange() {
@@ -324,6 +329,62 @@ function initProRail() {
   });
 }
 
+function updateSectioningControls() {
+  const service = document.getElementById('sel-sectioning-service')?.value || 'front';
+  const both = service === 'both';
+  const secondBox = document.getElementById('box-second-cabinet');
+  const busBox = document.getElementById('box-bus-cabinet');
+  const cableBox = document.getElementById('box-cable-cabinet');
+  const second = document.getElementById('sel-second-cabinet-depth');
+  const bus = document.getElementById('sel-bus-cabinet-width');
+  const cable = document.getElementById('sel-cable-cabinet-width');
+  if (secondBox) secondBox.style.display = both ? 'block' : 'none';
+  if (busBox) busBox.style.display = both ? 'none' : 'block';
+  if (cableBox) cableBox.style.display = both ? 'none' : 'block';
+  if (!both) {
+    if (second) second.value = '0';
+  } else {
+    if (bus) bus.value = '0';
+    if (cable) cable.value = '0';
+  }
+
+  const summary = document.getElementById('sectioning-added-summary');
+  if (summary) {
+    const parts = [];
+    if (both && second && Number(second.value) > 0) parts.push('второй шкаф, глубина ' + second.value + ' мм');
+    if (!both && bus && Number(bus.value) > 0) parts.push('шинный шкаф, ширина ' + bus.value + ' мм');
+    if (!both && cable && Number(cable.value) > 0) parts.push('кабельный шкаф, ширина ' + cable.value + ' мм');
+    summary.innerText = parts.length
+      ? 'Добавочные шкафы: ' + parts.join('; ') + '. В спецификации — отдельная группа.'
+      : 'Добавочные шкафы не выбраны.';
+  }
+}
+
+function updateSectioningDegreeNote() {
+  const form = document.getElementById('sel-sectioning-form')?.value || '3a';
+  const note = document.getElementById('sectioning-degree-note');
+  if (!note) return;
+  if (form === '3b' || form === '4a') {
+    note.innerText = 'Добавляются ограждения сборной шины.';
+  } else if (form === '4b') {
+    note.innerText = 'Добавляются ограждения сборной шины и коммутационные коробки.';
+  } else {
+    note.innerText = 'Состав как у базовой степени; меняется только маркировка.';
+  }
+}
+
+function onSectioningServiceChange() {
+  updateSectioningControls();
+  updateSectioningDegreeNote();
+  render();
+}
+
+function onSectioningChange() {
+  updateSectioningControls();
+  updateSectioningDegreeNote();
+  render();
+}
+
 function applyModeUI(mode) {
   currentMode = mode;
   document.body.classList.toggle('mode-pro', mode === 'pro');
@@ -362,6 +423,8 @@ function applyModeUI(mode) {
     }
   }
 
+  updateSectioningControls();
+  updateSectioningDegreeNote();
   updateLineupVisibility();
 }
 
@@ -1332,7 +1395,9 @@ var currentSections = {
   base: [],
   mounting: [],
   plinth: [],
-  accessories: []
+  accessories: [],
+  sectioning: [],
+  added: []
 };
 
 let selectedBlocks = new Set();
@@ -1357,7 +1422,7 @@ function updateMultiSelectUI() {
     container.classList.remove('multi-select-mode');
   }
 
-  ['base', 'mounting', 'plinth', 'accessories'].forEach(id => {
+  ['base', 'mounting', 'plinth', 'accessories', 'sectioning', 'added'].forEach(id => {
     const btn = document.getElementById(`check-btn-${id}`);
     if (!btn) return;
     const isChecked = selectedBlocks.has(id);
@@ -1415,7 +1480,7 @@ function formatSpecItems(items) {
 function copySelectedBlocks(btn) {
   if (!selectedBlocks.size) return;
 
-  const order = ['base', 'mounting', 'plinth', 'accessories'];
+  const order = ['base', 'mounting', 'plinth', 'sectioning', 'added', 'accessories'];
   let allItems = [];
   order.forEach(id => {
     if (selectedBlocks.has(id) && currentSections[id]) {
@@ -1447,6 +1512,8 @@ function copyFullSpec(ev) {
     ...currentSections.base,
     ...currentSections.mounting,
     ...currentSections.plinth,
+    ...currentSections.sectioning,
+    ...currentSections.added,
     ...currentSections.accessories
   ];
   if (!allItems.length) return;
@@ -1541,6 +1608,9 @@ function getConfig() {
     serviceCable: parseInt(val('sel-service-cable')) || 400,
     fbDepth: fbDepth,
     cableWidth: parseInt(val('sel-cable-comp')) || 0,
+    secondCabinetDepth: parseInt(val('sel-second-cabinet-depth')) || 0,
+    busCabinetWidth: parseInt(val('sel-bus-cabinet-width')) || 0,
+    cableCabinetWidth: parseInt(val('sel-cable-cabinet-width')) || 0,
     mpTraverses: checked('chk-mp-traverses'),
     seismicPlinth: checked('chk-seismic-plinth'),
     seismicAmp: checked('chk-seismic-amp'),
@@ -1623,7 +1693,7 @@ function render() {
 }
 
 function isSectioningWarning(text) {
-  return /^(4a:|4b:|Двустороннее обслуживание|Секционная дверь)/.test(text);
+  return /^(4a:|4b:|Двустороннее обслуживание|Секционная дверь|Для двустороннего обслуживания|Для части ярусов|Для яруса \d+ мм нет коммутационной|Для добавочного шкафа)/.test(text);
 }
 
 function renderSectioningNote(warnings) {
@@ -1689,6 +1759,8 @@ function renderSpecTable(result) {
     { id: 'base', title: 'каркас', cls: 'block-base', items: result.sections.base },
     { id: 'mounting', title: 'панели и плату', cls: 'block-mounting', items: result.sections.mounting },
     { id: 'plinth', title: 'цоколь', cls: 'block-plinth', items: result.sections.plinth },
+    { id: 'sectioning', title: 'секционирование', cls: 'block-sectioning', items: result.sections.sectioning || [] },
+    { id: 'added', title: 'добавочные шкафы', cls: 'block-added', items: result.sections.added || [] },
     { id: 'accessories', title: 'аксессуары', cls: 'block-accessories', items: result.sections.accessories }
   ];
 
@@ -2007,6 +2079,9 @@ function applyCabinet(cabinet) {
     setValue('sel-mounting-type', cabinet.mountingType || 'mp_2mm');
     setValue('sel-sectioning-form', cabinet.sectioningForm || '3a');
     setValue('sel-sectioning-service', cabinet.sectioningService || 'front');
+    setValue('sel-second-cabinet-depth', cabinet.secondCabinetDepth || 0);
+    setValue('sel-bus-cabinet-width', cabinet.busCabinetWidth || 0);
+    setValue('sel-cable-cabinet-width', cabinet.cableCabinetWidth || 0);
     setValue('sel-comp-type', cabinet.compType || 'perf');
     setChecked('chk-acb', cabinet.acb);
     setValue('sel-acb-height', cabinet.acbHeight || 600);
@@ -2052,6 +2127,8 @@ function applyCabinet(cabinet) {
     const acbOptions = document.getElementById('acb-options');
     if (acbOptions) acbOptions.style.display = cabinet.acb ? 'block' : 'none';
     updateProOptionsAvailability();
+    updateSectioningControls();
+    updateSectioningDegreeNote();
     updateLineupVisibility();
     renderTierList();
   } finally {
@@ -2068,13 +2145,13 @@ function onSpecScopeChange() {
 }
 
 function buildMergedBom() {
-  const sections = { base: [], mounting: [], plinth: [], accessories: [] };
+  const sections = { base: [], mounting: [], plinth: [], accessories: [], sectioning: [], added: [] };
   const warnings = new Set();
   const errors = new Set();
   lineupCabinets.forEach(cabinet => {
     const result = window.OptiboxBom.buildBom(cabinet, DB);
-    ['base', 'mounting', 'plinth', 'accessories'].forEach(section => {
-      mergeBomItems(sections[section], result.sections[section]);
+    ['base', 'mounting', 'plinth', 'accessories', 'sectioning', 'added'].forEach(section => {
+      mergeBomItems(sections[section], result.sections[section] || []);
     });
     (result.warnings || []).forEach(text => warnings.add(text));
     (result.errors || []).forEach(text => errors.add(text));
@@ -2114,6 +2191,8 @@ function renderPerCabinetSpecs(result) {
     { id: 'base', title: 'Каркас', cls: 'block-base' },
     { id: 'mounting', title: 'Панели и платы', cls: 'block-mounting' },
     { id: 'plinth', title: 'Цоколь', cls: 'block-plinth' },
+    { id: 'sectioning', title: 'Секционирование', cls: 'block-sectioning' },
+    { id: 'added', title: 'Добавочные шкафы', cls: 'block-added' },
     { id: 'accessories', title: 'Аксессуары', cls: 'block-accessories' }
   ];
 
@@ -2218,6 +2297,8 @@ function buildExportSheets(prices) {
     ['base', 'Каркас'],
     ['mounting', 'Панели и платы'],
     ['plinth', 'Цоколь'],
+    ['sectioning', 'Секционирование'],
+    ['added', 'Добавочные шкафы'],
     ['accessories', 'Аксессуары']
   ];
   const summary = new Map();
