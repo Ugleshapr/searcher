@@ -1602,7 +1602,12 @@ body.mode-pro .right-column {
   overflow-y: auto;
 }
 body.mode-pro .pro-accordions .accordion-item { display: none; }
-body.mode-pro .pro-accordions .accordion-item.is-active { display: block; }
+body.mode-pro .pro-accordions .accordion-item.is-active {
+  display: block;
+  border-color: transparent;
+  background: transparent;
+  overflow: visible;
+}
 body.mode-pro .pro-accordions .accordion-header { display: none; }
 body.mode-pro .pro-accordions .accordion-body {
   display: block;

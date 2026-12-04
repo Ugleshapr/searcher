@@ -1598,8 +1598,9 @@ function renderConfigAlert(result) {
   const el = document.getElementById('config-alert');
   if (!el) return;
   const warnings = result.warnings || [];
-  const sectioning = warnings.filter(isSectioningWarning);
-  const otherWarnings = warnings.filter(text => !isSectioningWarning(text));
+  const isPro = currentMode === 'pro';
+  const sectioning = isPro ? warnings.filter(isSectioningWarning) : [];
+  const otherWarnings = isPro ? warnings.filter(text => !isSectioningWarning(text)) : warnings;
   renderSectioningNote(sectioning);
 
   const items = [];
