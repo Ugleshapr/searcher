@@ -244,15 +244,21 @@ function setBasicStep(step) {
 function applyBasicStep() {
   const isBasic = currentMode === 'basic';
   const wizard = document.getElementById('basic-wizard');
+  const params = document.getElementById('cabinet-params');
+  const paramsTitle = document.getElementById('cabinet-params-title');
   const step1 = document.getElementById('basic-step-1');
   const step2 = document.getElementById('basic-step-2');
   const step3 = document.getElementById('basic-step-3');
+  const cardHeader = document.getElementById('config-card-header');
   const wrapBasic = document.getElementById('wrap-basic-mounting');
   const actionBar = document.getElementById('action-bar');
   if (wizard) wizard.style.display = isBasic ? 'flex' : 'none';
-  if (step1) step1.style.display = (!isBasic || basicStep === 1) ? 'grid' : 'none';
+  if (params) params.style.display = (!isBasic || basicStep === 1) ? 'block' : 'none';
+  if (step1) step1.style.display = 'grid';
   if (step2) step2.style.display = (!isBasic || basicStep === 2) ? 'block' : 'none';
   if (step3) step3.style.display = (isBasic && basicStep === 3) ? 'block' : 'none';
+  if (cardHeader) cardHeader.style.display = (isBasic && basicStep === 1) ? 'none' : 'block';
+  if (paramsTitle) paramsTitle.innerText = isBasic ? 'Габариты шкафа' : 'Параметры шкафа';
   if (wrapBasic) wrapBasic.style.display = isBasic ? 'block' : 'none';
   if (actionBar) actionBar.style.display = (!isBasic || basicStep === 3) ? 'flex' : 'none';
   document.querySelectorAll('.basic-wizard__step').forEach(button => {
@@ -1521,6 +1527,15 @@ function getConfig() {
   };
 }
 
+function syncLineupHeights() {
+  if (lineupCabinets.length <= 1) return;
+  const h = parseInt(document.getElementById('sel-h')?.value) || 0;
+  if (!h) return;
+  lineupCabinets.forEach(cabinet => {
+    if (cabinet) cabinet.h = h;
+  });
+}
+
 function render() {
   if (!DB) return;
 
@@ -1533,6 +1548,7 @@ function render() {
     }
     syncLineupPositions();
     syncFormPosition();
+    syncLineupHeights();
   }
 
   const config = getConfig();
@@ -1835,7 +1851,7 @@ function renderLineup() {
       ondrop="onLineupDrop(event, ${index})"
       ondragend="onLineupDragEnd(event)">
       <span class="lineup-num">#${index + 1}</span>
-      <span class="lineup-dims">${cabinet.h}×${cabinet.w}×${cabinet.d}</span>
+      <span class="lineup-dims">Ш ${cabinet.w}</span>
       <span class="lineup-pos">${positionLabel(cabinet.lineup)}</span>
       ${lineupCabinets.length > 1 ? `<button type="button" class="lineup-item__remove" title="Удалить шкаф" aria-label="Удалить шкаф ${index + 1}" onclick="removeCabinet(event, ${index})">×</button>` : ''}
     </div>
@@ -2089,7 +2105,7 @@ function renderPerCabinetSpecs(result) {
       <div class="cabinet-spec">
         <div class="cabinet-spec__head">
           <span>Шкаф #${index + 1} · ${positionLabel(cabinet.lineup)}</span>
-          <span class="cabinet-spec__meta">${cabinet.h}×${cabinet.w}×${cabinet.d} мм · ${cabinet.mode === 'pro' ? 'продвинутый' : 'базовый'}</span>
+          <span class="cabinet-spec__meta">Ш ${cabinet.w} · Г ${cabinet.d} мм · ${cabinet.mode === 'pro' ? 'продвинутый' : 'базовый'}</span>
         </div>
         <table><tbody>${rows}</tbody></table>
         <div class="cabinet-spec__total">Позиций: ${count}</div>
