@@ -427,31 +427,6 @@ button.top-nav-link {
   }
 }
 
-.basic-wizard {
-  display: none;
-  gap: 0.35rem;
-  margin-bottom: 0.85rem;
-  padding: 0.3rem;
-  background: var(--bg);
-  border: 1px solid var(--border-subtle);
-  border-radius: 9px;
-}
-.basic-wizard__step {
-  flex: 1;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: 7px;
-  padding: 0.45rem 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-.basic-wizard__step.is-active {
-  background: var(--card-bg);
-  color: var(--color-primary);
-  box-shadow: var(--shadow-sm);
-}
 .cabinet-params {
   margin-bottom: 0.9rem;
   padding: 0.65rem 0.7rem 0.7rem;

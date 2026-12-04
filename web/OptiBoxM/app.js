@@ -255,41 +255,25 @@ let applyingCabinet = false;
 let specScope = 'per-cabinet';
 let lineupReady = false;
 let activeProSection = 'corpus';
-let basicStep = 1;
 const LINEUP_KEY = 'plOptiboxLineup';
 const MAX_LINEUP = 10;
 
-function setBasicStep(step) {
-  basicStep = Math.min(2, Math.max(1, Number(step) || 1));
-  applyBasicStep();
-}
-
 function applyBasicStep() {
   const isBasic = currentMode === 'basic';
-  const wizard = document.getElementById('basic-wizard');
   const params = document.getElementById('cabinet-params');
   const paramsTitle = document.getElementById('cabinet-params-title');
   const step1 = document.getElementById('basic-step-1');
   const step2 = document.getElementById('basic-step-2');
   const cardHeader = document.getElementById('config-card-header');
   const wrapBasic = document.getElementById('wrap-basic-mounting');
-  if (wizard) wizard.style.display = isBasic ? 'flex' : 'none';
-  if (params) params.style.display = (!isBasic || basicStep === 1) ? 'block' : 'none';
+  if (params) params.style.display = 'block';
   if (step1) step1.style.display = 'grid';
-  if (step2) step2.style.display = (!isBasic || basicStep === 2) ? 'block' : 'none';
+  if (step2) step2.style.display = 'block';
   if (cardHeader) {
-    cardHeader.style.display = ((isBasic && basicStep === 1) || (!isBasic && proLayout === 'standard')) ? 'none' : 'block';
+    cardHeader.style.display = (currentMode === 'pro' && proLayout === 'pro') ? 'block' : 'none';
   }
-  if (paramsTitle) paramsTitle.innerText = isBasic ? 'Габариты шкафа' : 'Параметры шкафа';
+  if (paramsTitle) paramsTitle.innerText = 'Параметры шкафа';
   if (wrapBasic) wrapBasic.style.display = isBasic ? 'block' : 'none';
-  document.querySelectorAll('.basic-wizard__step').forEach(button => {
-    button.classList.toggle('is-active', Number(button.dataset.step) === basicStep);
-  });
-  if (isBasic) {
-    const title = document.getElementById('config-card-title');
-    const titles = { 1: 'Габариты шкафа', 2: 'Дверь и монтаж' };
-    if (title) title.innerText = titles[basicStep] || 'Параметры';
-  }
 }
 
 function showProSection(section) {
