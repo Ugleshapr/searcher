@@ -91,6 +91,30 @@ test('комплекты ограждения ACB заполнены и есть
   }
 });
 
+test('секционные карты заполнены и ссылаются на каталог', () => {
+  const sec = db.sectioning;
+  assert.deepEqual(sec.highDegrees, ['3b', '4a', '4b']);
+  for (const [name, map] of Object.entries({
+    busbarGuards: sec.busbarGuards,
+    mountingGuards: sec.mountingGuards,
+    acbGuards: sec.acbGuards
+  })) {
+    assert.ok(map && Object.keys(map).length > 0, name);
+    for (const [combo, values] of Object.entries(map)) {
+      assert.ok(combo.includes('|'), name + ': ' + combo);
+      for (const [field, art] of Object.entries(values)) {
+        if (art) assert.ok(db.catalog[art], name + ' ' + field + ': ' + art);
+      }
+    }
+  }
+  for (const kind of ['side', 'rear']) {
+    assert.ok(sec.terminalBoxes[kind] && Object.keys(sec.terminalBoxes[kind]).length > 0, kind);
+    for (const art of Object.values(sec.terminalBoxes[kind])) {
+      assert.ok(db.catalog[art], kind + ': ' + art);
+    }
+  }
+});
+
 test('кабельный отсек 600 добавлен для всех высот', () => {
   for (const h of ['1800', '2000', '2200']) {
     assert.ok(db.cable_compartment.doors[h]['600'], `нет двери 600 для ${h}`);

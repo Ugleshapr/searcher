@@ -35,6 +35,33 @@ function qty(result, art) {
     .reduce((sum, item) => sum + item.qty, 0);
 }
 
+function qtyIn(result, section, art) {
+  return (result.sections[section] || [])
+    .filter(item => item.art === art)
+    .reduce((sum, item) => sum + item.qty, 0);
+}
+
+const SECTION_BASE = {
+  mode: 'pro',
+  h: 2000,
+  w: 600,
+  d: 600,
+  plinth: '100',
+  fbDepth: 400,
+  mountingType: 'modular',
+  doorType: 'solid',
+  sectioningForm: '3a',
+  sectioningService: 'front',
+  tiers: [
+    { type: 'blind', height: 200 },
+    { type: 'blind', height: 200 },
+    { type: 'blind', height: 200 },
+    { type: 'blind', height: 200 },
+    { type: 'blind', height: 300 },
+    { type: 'blind', height: 300 }
+  ]
+};
+
 test('basic MP: базовый набор', () => {
   const result = buildBom(cfg(), db);
   assert.deepEqual(result.errors, []);
@@ -416,6 +443,90 @@ test('все артикулы BOM существуют в каталоге да�
     for (const item of section) {
       assert.ok(db.catalog[item.art], `нет названия для ${item.art}`);
       assert.ok(item.qty > 0);
+    }
+  }
+});
+
+test('секционирование: до 3a не добавляет секционных элементов', () => {
+  for (const form of ['1', '2a', '2b', '3a']) {
+    const result = buildBom(cfg({ ...SECTION_BASE, sectioningForm: form }), db);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.sections.sectioning.length, 0, form);
+    assert.equal(result.sections.added.length, 0, form);
+  }
+});
+
+test('секционирование: 3b и 4a добавляют монтажные ограждения шины', () => {
+  for (const form of ['3b', '4a']) {
+    const result = buildBom(cfg({ ...SECTION_BASE, sectioningForm: form }), db);
+    assert.deepEqual(result.errors, []);
+    assert.equal(qtyIn(result, 'sectioning', '419275'), 4, form + ': 200 мм');
+    assert.equal(qtyIn(result, 'sectioning', '419283'), 2, form + ': 300 мм');
+    assert.equal(qtyIn(result, 'sectioning', '419311'), 1, form + ': компенсатор');
+  }
+});
+
+test('секционирование: 4b добавляет коммутационные коробки', () => {
+  const result = buildBom(cfg({ ...SECTION_BASE, sectioningForm: '4b' }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(qtyIn(result, 'sectioning', '419144'), 4);
+  assert.equal(qtyIn(result, 'sectioning', '419146'), 2);
+  assert.equal(qtyIn(result, 'sectioning', '419149'), 0);
+});
+
+test('секционирование: 2x добавляет второй шкаф и задние коробки для 4b', () => {
+  const result = buildBom(cfg({
+    ...SECTION_BASE,
+    sectioningForm: '4b',
+    sectioningService: 'both',
+    secondCabinetDepth: 600
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.ok(result.sections.added.some(item => item.name.includes('добавочный: второй шкаф')));
+  assert.ok(qtyIn(result, 'sectioning', '419150') > 0);
+  assert.ok(qtyIn(result, 'sectioning', '419236') > 0);
+});
+
+test('секционирование: 2x без высокой степени всё равно добавляет второй шкаф', () => {
+  const result = buildBom(cfg({
+    ...SECTION_BASE,
+    sectioningForm: '2a',
+    sectioningService: 'both',
+    secondCabinetDepth: 400
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.sections.sectioning.length, 0);
+  assert.ok(result.sections.added.some(item => item.name.includes('добавочный: второй шкаф')));
+});
+
+test('секционирование: шинный и кабельный шкафы добавляются отдельной группой', () => {
+  const bus = buildBom(cfg({ ...SECTION_BASE, sectioningForm: '3a', busCabinetWidth: 400 }), db);
+  assert.deepEqual(bus.errors, []);
+  assert.ok(bus.sections.added.some(item => item.name.includes('добавочный: шинный шкаф')));
+
+  const cable = buildBom(cfg({ ...SECTION_BASE, sectioningForm: '3a', cableCabinetWidth: 400 }), db);
+  assert.deepEqual(cable.errors, []);
+  assert.ok(cable.sections.added.some(item => item.name.includes('добавочный: кабельный шкаф')));
+});
+
+test('внутренний кабельный отсек 600 даёт предупреждение', () => {
+  const result = buildBom(cfg({ ...SECTION_BASE, cableWidth: 600 }), db);
+  assert.ok(result.warnings.some(text => text.includes('600 мм не поддерживается')));
+});
+
+test('все секционные артикулы есть в каталоге', () => {
+  const configs = [
+    { ...SECTION_BASE, sectioningForm: '4b' },
+    { ...SECTION_BASE, sectioningForm: '3b', sectioningService: 'both', secondCabinetDepth: 600 },
+    { ...SECTION_BASE, sectioningForm: '3b', busCabinetWidth: 400 },
+    { ...SECTION_BASE, sectioningForm: '3b', cableCabinetWidth: 400 }
+  ];
+  for (const config of configs) {
+    const result = buildBom(cfg(config), db);
+    for (const section of ['sectioning', 'added']) {
+      for (const item of result.sections[section]) {
+        assert.ok(db.catalog[item.art], section + ': ' + item.art);
+      }
     }
   }
 });

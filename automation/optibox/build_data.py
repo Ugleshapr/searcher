@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Проверка и синхронизация данных OptiBox M с XLSX подбора.
 
-Источник: automation/optibox/source/optibox-m-2026.xlsx
+Источник: automation/optibox/source/optibox-m-2026-11-27.xlsx
 Приёмник: web/OptiBoxM/data.json
 
 Использование:
@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA = ROOT / "web" / "OptiBoxM" / "data.json"
-DEFAULT_SOURCE = Path(__file__).resolve().parent / "source" / "optibox-m-2026.xlsx"
+DEFAULT_SOURCE = Path(__file__).resolve().parent / "source" / "optibox-m-2026-11-27.xlsx"
 
 NS = {
     "m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
@@ -192,6 +192,9 @@ def check(data: dict, articles: dict[str, str], frames: dict[str, dict], perf: d
             errors.append(f"каталог: артикул {art} отсутствует в XLSX")
         elif norm(name) != norm(articles[art]):
             errors.append(f"каталог {art}: «{name}» ≠ «{articles[art]}»")
+    for art, name in articles.items():
+        if art not in catalog:
+            errors.append(f"XLSX: артикул {art} отсутствует в data.json")
 
     missing_frames = sorted(set(frames) - set(data_frames))
     extra_frames = sorted(set(data_frames) - set(frames))
@@ -236,9 +239,9 @@ def check(data: dict, articles: dict[str, str], frames: dict[str, dict], perf: d
 
 def write_data(data: dict, articles: dict[str, str], frames: dict[str, dict], perf: dict) -> None:
     catalog = data.setdefault("catalog", {})
-    for art in list(catalog):
-        if art in articles and art not in EXTRA_CATALOG:
-            catalog[art] = articles[art]
+    for art, name in articles.items():
+        if art not in EXTRA_CATALOG:
+            catalog[art] = name
     for key, frame in frames.items():
         data.setdefault("frames", {})[key] = frame
     data["external_front_panels_perf"] = perf
