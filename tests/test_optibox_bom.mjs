@@ -115,8 +115,7 @@ test('internal modular: MP и боковины есть у каждого яру
   assert.ok(mounting.includes('419393'), 'пластрон шинной сборки 200x600 (глухой)');
   assert.ok(!mounting.includes('419433'), 'не перфорированный пластрон шинной сборки');
   assert.ok(mounting.includes('419183'), 'верхнее ограждение 600x400');
-  assert.ok(mounting.includes('419208'), 'нижнее ограждение 600x400');
-  assert.equal(qty(result, '419208'), 3, 'по одному нижнему ограждению на блок');
+  assert.equal(qtyIn(result, 'sectioning', '419208'), 3, 'по одному нижнему ограждению на блок');
   assert.ok(!mounting.includes('419070'), 'не должно быть боковины 300x600');
   assert.ok(!mounting.includes('419184'), 'не должно быть ограждения 600x600');
 });
@@ -136,7 +135,7 @@ test('external modular: нет внутренних пластронов, ест
   assert.ok(mounting.includes('419109'), 'монтажная панель за дверью');
   assert.ok(mounting.includes('419069'), 'боковина ФБ');
   assert.equal(qty(result, '419345'), 2, 'перемычка: двери + 1');
-  assert.equal(qty(result, '419208'), 1, 'нижнее ограждение по блоку');
+  assert.equal(qtyIn(result, 'sectioning', '419208'), 1, 'нижнее ограждение по блоку');
   assert.ok(!mounting.includes('419245'), 'нет стойки пластронной системы');
   assert.ok(!mounting.includes('419564'), 'нет компенсационного пластрона');
   assert.ok(!mounting.includes('419569'), 'нет доборов');
@@ -195,7 +194,7 @@ test('кабельный отсек уменьшает ширину функци
   assert.ok(mounting.includes('419108'), 'монтажная панель 300x400');
   assert.ok(mounting.includes('419069'), 'боковина 300x400');
   assert.ok(mounting.includes('419179'), 'верхнее ограждение 400x400');
-  assert.ok(mounting.includes('419204'), 'нижнее ограждение 400x400');
+  assert.equal(qtyIn(result, 'sectioning', '419204'), 1, 'нижнее ограждение 400x400');
   assert.ok(mounting.includes('420046'), 'стойка кабельного отсека');
   assert.ok(mounting.includes('420056'), 'дверь кабельного отсека 200');
   assert.ok(!mounting.includes('419401'), 'не должно быть пластрона 300x600');
@@ -447,11 +446,12 @@ test('все артикулы BOM существуют в каталоге да�
   }
 });
 
-test('секционирование: до 3a не добавляет секционных элементов', () => {
+test('секционирование: до 3a добавляет только разделители блоков', () => {
   for (const form of ['1', '2a', '2b', '3a']) {
     const result = buildBom(cfg({ ...SECTION_BASE, sectioningForm: form }), db);
     assert.deepEqual(result.errors, []);
-    assert.equal(result.sections.sectioning.length, 0, form);
+    assert.equal(qtyIn(result, 'sectioning', '419208'), 6, form + ': разделители');
+    assert.equal(qtyIn(result, 'sectioning', '419275'), 0, form + ': нет ограждений шины');
     assert.equal(result.sections.added.length, 0, form);
   }
 });
@@ -495,7 +495,8 @@ test('секционирование: 2x без высокой степени в
     secondCabinetDepth: 400
   }), db);
   assert.deepEqual(result.errors, []);
-  assert.equal(result.sections.sectioning.length, 0);
+  assert.equal(qtyIn(result, 'sectioning', '419208'), 6);
+  assert.equal(qtyIn(result, 'sectioning', '419275'), 0);
   assert.ok(result.sections.added.some(item => item.name.includes('добавочный: второй шкаф')));
 });
 
@@ -529,4 +530,35 @@ test('все секционные артикулы есть в каталоге'
       }
     }
   }
+});
+
+test('разделители блоков лежат в секционировании и подписаны по блокам', () => {
+  const result = buildBom(cfg({ ...SECTION_BASE, sectioningForm: '3a' }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(qtyIn(result, 'sectioning', '419208'), 6);
+  const labels = result.sections.sectioning
+    .filter(item => item.art === '419208')
+    .map(item => item.name);
+  assert.ok(labels.some(name => name.includes('блок 1')));
+  assert.ok(labels.some(name => name.includes('блок 6')));
+});
+
+test('высокая степень без блоков не добавляет секционные элементы и предупреждает', () => {
+  const result = buildBom(cfg({ ...SECTION_BASE, sectioningForm: '4b', tiers: [] }), db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.sections.sectioning.length, 0);
+  assert.ok(result.warnings.some(text => text.includes('добавьте функциональные блоки')));
+});
+
+test('2x без блоков добавляет второй шкаф, но предупреждает', () => {
+  const result = buildBom(cfg({
+    ...SECTION_BASE,
+    sectioningForm: '2a',
+    sectioningService: 'both',
+    secondCabinetDepth: 600,
+    tiers: []
+  }), db);
+  assert.deepEqual(result.errors, []);
+  assert.ok(result.sections.added.some(item => item.name.includes('добавочный: второй шкаф')));
+  assert.ok(result.warnings.some(text => text.includes('без функциональных блоков')));
 });

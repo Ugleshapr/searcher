@@ -28,8 +28,6 @@
   // Пластрон шинной сборки: глухие 419392–419395/419924 (карта в data.json).
   // Секционная перемычка: на каждый стык дверей/панелей + 1.
   const sectionalBaffleQty = doors => doors + 1;
-  // Нижнее ограждение ФБ: по одному на функциональный блок.
-  const lowerGuardQty = blocks => blocks;
 
   const BASIC_SIDE_RAILS_49 = {
     400: '419728', 500: '419729', 600: '419730',
@@ -320,6 +318,7 @@
     if (c.mode !== 'pro') return;
     const counts = getSectioningCounts(c);
     const totalBlocks = Object.values(counts).reduce((sum, qty) => sum + qty, 0);
+    const high = SECTIONING_HIGH.includes(c.sectioningForm);
     const is2x = c.sectioningService === 'both';
     const hasSecond = is2x && [400, 600, 800].includes(c.secondCabinetDepth);
     const busSelected = !is2x && c.busCabinetWidth > 0;
@@ -327,7 +326,11 @@
     const sec = db.sectioning || {};
     const suffix = ' · секционирование';
 
-    if (SECTIONING_HIGH.includes(c.sectioningForm) && !busSelected) {
+    if (high && totalBlocks === 0) {
+      warnings.push('Для выбранной степени секционирования добавьте функциональные блоки: разделители и ограждения не рассчитаны.');
+    }
+
+    if (high && !busSelected) {
       if (!is2x) {
         const mountDepth = c.d - c.fbDepth + 50;
         let mountMissing = false;
@@ -380,6 +383,9 @@
     }
 
     if (hasSecond) {
+      if (totalBlocks === 0) {
+        warnings.push('Двустороннее обслуживание: второй шкаф добавлен без функциональных блоков — проверьте, нужен ли он пустым.');
+      }
       addDerivedCabinet(c, db, add, warnings, 'второй шкаф', c.w, c.secondCabinetDepth, {
         door: false, rear: false, sides: true, plinthFrontBack: false, plinthSides: true, bayingQty: 2
       });
@@ -629,7 +635,10 @@
           addMerged(tierMap, db.external_facades?.sectional_baffle?.[effectiveWidth], sectionalBaffleQty(sectionalDoorCount));
         }
         if (fbBlocksCount > 0) {
-          addMerged(tierMap, getGuard(db, 'lower', effectiveWidth, c.fbDepth), lowerGuardQty(fbBlocksCount));
+          const lowerGuard = getGuard(db, 'lower', effectiveWidth, c.fbDepth);
+          for (let i = 1; i <= fbBlocksCount; i += 1) {
+            add('sectioning', lowerGuard, 1, ' · разделитель блоков (блок ' + i + ')');
+          }
         }
 
         for (const item of tierMap.values()) sections.mounting.push(item);
