@@ -257,6 +257,7 @@ let lineupReady = false;
 let activeProSection = 'corpus';
 let basicStep = 1;
 const LINEUP_KEY = 'plOptiboxLineup';
+const MAX_LINEUP = 10;
 
 function setBasicStep(step) {
   basicStep = Math.min(3, Math.max(1, Number(step) || 1));
@@ -2032,6 +2033,7 @@ function renderLineup() {
       <span class="lineup-num">#${index + 1}</span>
       <span class="lineup-dims">Ш ${cabinet.w}</span>
       <span class="lineup-pos">${positionLabel(cabinet.lineup)}</span>
+      <button type="button" class="lineup-item__duplicate" title="Дублировать шкаф" aria-label="Дублировать шкаф ${index + 1}" onclick="duplicateCabinet(event, ${index})"><i class="fa-regular fa-clone"></i></button>
       ${lineupCabinets.length > 1 ? `<button type="button" class="lineup-item__remove" title="Удалить шкаф" aria-label="Удалить шкаф ${index + 1}" onclick="removeCabinet(event, ${index})">×</button>` : ''}
     </div>
   `).join('') + `
@@ -2048,8 +2050,8 @@ function activateCabinet(index) {
 }
 
 function addCabinet() {
-  if (lineupCabinets.length >= 5) {
-    flashLineupHint('Максимум 5 шкафов в одной сборке.');
+  if (lineupCabinets.length >= MAX_LINEUP) {
+    flashLineupHint('Максимум ' + MAX_LINEUP + ' шкафов в одной сборке.');
     return;
   }
   saveActiveCabinet();
@@ -2059,6 +2061,25 @@ function addCabinet() {
   clone.name = 'Шкаф ' + (lineupCabinets.length + 1);
   lineupCabinets.push(clone);
   activeCabinetIndex = lineupCabinets.length - 1;
+  specScope = 'per-cabinet';
+  syncLineupPositions();
+  applyCabinet(clone);
+}
+
+function duplicateCabinet(event, index) {
+  if (event) event.stopPropagation();
+  if (lineupCabinets.length >= MAX_LINEUP) {
+    flashLineupHint('Максимум ' + MAX_LINEUP + ' шкафов в одной сборке.');
+    return;
+  }
+  saveActiveCabinet();
+  const source = lineupCabinets[index];
+  if (!source) return;
+  const clone = JSON.parse(JSON.stringify(source));
+  clone.id = 'cab-' + (nextCabinetId++);
+  clone.name = 'Шкаф ' + (lineupCabinets.length + 1);
+  lineupCabinets.splice(index + 1, 0, clone);
+  activeCabinetIndex = index + 1;
   specScope = 'per-cabinet';
   syncLineupPositions();
   applyCabinet(clone);
@@ -2306,7 +2327,7 @@ function loadLineup() {
     const raw = localStorage.getItem(LINEUP_KEY);
     if (!raw) return null;
     const saved = JSON.parse(raw);
-    if (!saved || !Array.isArray(saved.cabinets) || !saved.cabinets.length || saved.cabinets.length > 5) return null;
+    if (!saved || !Array.isArray(saved.cabinets) || !saved.cabinets.length || saved.cabinets.length > MAX_LINEUP) return null;
     const cabinets = saved.cabinets.filter(c => c && c.h && c.w && c.d);
     if (!cabinets.length) return null;
     cabinets.forEach((cabinet, index) => {

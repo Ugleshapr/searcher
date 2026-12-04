@@ -233,7 +233,8 @@ button.top-nav-link {
   color: var(--text-muted);
   white-space: nowrap;
 }
-.lineup-item__remove {
+.lineup-item__remove,
+.lineup-item__duplicate {
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -243,6 +244,7 @@ button.top-nav-link {
   line-height: 1;
 }
 .lineup-item__remove:hover { color: #c0152f; }
+.lineup-item__duplicate:hover { color: var(--color-primary); }
 .lineup-add {
   flex: 0 0 30px;
   min-height: 30px;
