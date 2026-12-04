@@ -260,7 +260,7 @@ const LINEUP_KEY = 'plOptiboxLineup';
 const MAX_LINEUP = 10;
 
 function setBasicStep(step) {
-  basicStep = Math.min(3, Math.max(1, Number(step) || 1));
+  basicStep = Math.min(2, Math.max(1, Number(step) || 1));
   applyBasicStep();
 }
 
@@ -271,27 +271,23 @@ function applyBasicStep() {
   const paramsTitle = document.getElementById('cabinet-params-title');
   const step1 = document.getElementById('basic-step-1');
   const step2 = document.getElementById('basic-step-2');
-  const step3 = document.getElementById('basic-step-3');
   const cardHeader = document.getElementById('config-card-header');
   const wrapBasic = document.getElementById('wrap-basic-mounting');
-  const actionBar = document.getElementById('action-bar');
   if (wizard) wizard.style.display = isBasic ? 'flex' : 'none';
   if (params) params.style.display = (!isBasic || basicStep === 1) ? 'block' : 'none';
   if (step1) step1.style.display = 'grid';
   if (step2) step2.style.display = (!isBasic || basicStep === 2) ? 'block' : 'none';
-  if (step3) step3.style.display = (isBasic && basicStep === 3) ? 'block' : 'none';
   if (cardHeader) {
     cardHeader.style.display = ((isBasic && basicStep === 1) || (!isBasic && proLayout === 'standard')) ? 'none' : 'block';
   }
   if (paramsTitle) paramsTitle.innerText = isBasic ? 'Габариты шкафа' : 'Параметры шкафа';
   if (wrapBasic) wrapBasic.style.display = isBasic ? 'block' : 'none';
-  if (actionBar) actionBar.style.display = (!isBasic || basicStep === 3) ? 'flex' : 'none';
   document.querySelectorAll('.basic-wizard__step').forEach(button => {
     button.classList.toggle('is-active', Number(button.dataset.step) === basicStep);
   });
   if (isBasic) {
     const title = document.getElementById('config-card-title');
-    const titles = { 1: 'Габариты шкафа', 2: 'Дверь и монтаж', 3: 'Результат' };
+    const titles = { 1: 'Габариты шкафа', 2: 'Дверь и монтаж' };
     if (title) title.innerText = titles[basicStep] || 'Параметры';
   }
 }
@@ -424,7 +420,7 @@ function applyModeUI(mode) {
   const proAccs = document.getElementById('pro-accordions');
   const sidesGroup = document.getElementById('sides-group');
   const step2 = document.getElementById('basic-step-2');
-  const actionBar = document.getElementById('action-bar');
+  const configCard = document.getElementById('cabinet-params')?.closest('.card');
 
   if (mode === 'pro') {
     if (wrapBasicMount) wrapBasicMount.style.display = 'none';
@@ -439,8 +435,8 @@ function applyModeUI(mode) {
 
   // В Pro «связи линейки» показываем после активного раздела, в Basic — внутри шага 2.
   if (sidesGroup) {
-    if (mode === 'pro' && actionBar) {
-      actionBar.parentNode.insertBefore(sidesGroup, actionBar);
+    if (mode === 'pro' && configCard) {
+      configCard.appendChild(sidesGroup);
     } else if (step2) {
       step2.appendChild(sidesGroup);
     }
@@ -1580,7 +1576,7 @@ function copySection(sectionKey, btn) {
 }
 
 function copyFullSpec(ev) {
-  const btn = (ev instanceof HTMLElement) ? ev : (ev?.currentTarget || ev?.target?.closest('button') || document.querySelector('.btn-main'));
+  const btn = (ev instanceof HTMLElement) ? ev : (ev?.currentTarget || ev?.target?.closest('button') || document.getElementById('btn-main-copy'));
   const allItems = [
     ...currentSections.base,
     ...currentSections.mounting,
@@ -1605,7 +1601,7 @@ function triggerCopyAnimation(btn) {
   btn.classList.add('is-copied');
   const origHtml = btn.innerHTML;
 
-  if (btn.classList.contains('btn-main')) {
+  if (btn.classList.contains('btn-main') || btn.classList.contains('lineup-copy')) {
     btn.innerHTML = '<i class="fa-solid fa-check"></i> Скопировано!';
   } else {
     btn.innerHTML = '<i class="fa-solid fa-check"></i>';
@@ -1766,7 +1762,7 @@ function render() {
 
   renderCabinetPreview(config, result);
   updateStatusBar(config, result);
-  syncActionBar(config);
+  syncSpecActions();
   renderLineup();
   if (!applyingCabinet && lineupReady) saveLineup();
 }
@@ -1897,24 +1893,11 @@ function renderSpecTable(result) {
   resetMultiSelect();
 }
 
-function syncActionBar(config) {
+function syncSpecActions() {
   const src = document.getElementById('items-count');
   const count = (src?.innerText || '').replace(/[^0-9]/g, '') || '0';
-  const actionCount = document.getElementById('action-count');
-  if (actionCount) actionCount.innerText = `${count} поз.`;
-
-  const summary = document.getElementById('basic-summary');
-  if (summary && config) {
-    const doorLabels = {
-      solid: 'глухая', glass: 'со стеклом', part_glass: 'частичное остекление',
-      double: 'двустворчатая', front_panels: 'лицевые панели', sectional: 'секционная', none: 'без двери'
-    };
-    const mountLabels = {
-      mp: 'сплошная МП', rails: 'рейки', none: 'без монтажа'
-    };
-    const plinth = config.plinth && config.plinth !== '0' ? `цоколь ${config.plinth} мм` : 'без цоколя';
-    summary.innerText = `${config.h}×${config.w}×${config.d} мм · ${plinth} · дверь: ${doorLabels[config.doorType] || config.doorType} · монтаж: ${mountLabels[config.basicMounting] || config.basicMounting}. Позиций в спецификации: ${count}.`;
-  }
+  const positions = document.getElementById('lineup-positions');
+  if (positions) positions.innerText = `${count} поз.`;
 }
 
 function updateStatusBar(config, result) {
