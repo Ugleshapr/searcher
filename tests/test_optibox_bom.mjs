@@ -577,3 +577,17 @@ test('basic rails: полка OptiMat A добавляет поперечные 
   assert.equal(qty(result, '419159'), 1, 'полка ACB');
   assert.equal(qty(result, '419740'), 2, 'комплект поперечных реек');
 });
+
+test('basic lineup: три шкафа дают четыре соединительных комплекта', () => {
+  const configs = [
+    { lineup: 'left', hasSides: true },
+    { lineup: 'middle', hasSides: false },
+    { lineup: 'right', hasSides: true }
+  ];
+  const total = configs.reduce((sum, overrides) => {
+    const result = buildBom(cfg({ ...overrides }), db);
+    assert.deepEqual(result.errors, []);
+    return sum + qty(result, '419725');
+  }, 0);
+  assert.equal(total, 4);
+});
