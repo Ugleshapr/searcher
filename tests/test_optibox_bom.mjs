@@ -71,11 +71,11 @@ test('basic MP: базовый набор', () => {
   assert.ok(arts(result, 'mounting').includes('419752'));
 });
 
-test('basic: не крайний шкаф — без боковин, со связкой', () => {
+test('basic: не крайний шкаф — без боковин и без связки', () => {
   const result = buildBom(cfg({ hasSides: false }), db);
   assert.deepEqual(result.errors, []);
   assert.equal(qty(result, '419658'), 0);
-  assert.equal(qty(result, '419725'), 1);
+  assert.equal(qty(result, '419725'), 0);
 });
 
 test('basic rails: ширина 300 получает поперечные рейки', () => {
@@ -210,25 +210,23 @@ test('кабельный отсек 400 при ширине 600 недопуст
   assert.ok(result.errors.some(text => text.includes('не оставляет места')));
 });
 
-test('линейка: левый/правый — одна боковина и один стык', () => {
-  for (const position of ['left', 'right']) {
-    const result = buildBom(cfg({
-      mode: 'pro',
-      mountingType: 'modular',
-      w: 800,
-      d: 600,
-      fbDepth: 400,
-      lineup: position,
-      tiers: []
-    }), db);
-    assert.deepEqual(result.errors, []);
-    assert.equal(qty(result, '419658'), 1, position + ': боковина');
-    assert.equal(qty(result, '419725'), 1, position + ': связка');
-    assert.equal(arts(result, 'plinth').filter(a => a === '419692').length, 1, position + ': боковина цоколя');
-  }
+test('линейка: левый даёт связку, правый — нет', () => {
+  const left = buildBom(cfg({
+    mode: 'pro', mountingType: 'modular', w: 800, d: 600, fbDepth: 400, lineup: 'left', tiers: []
+  }), db);
+  assert.deepEqual(left.errors, []);
+  assert.equal(qty(left, '419658'), 1, 'левая боковина');
+  assert.equal(qty(left, '419725'), 1, 'связка слева');
+
+  const right = buildBom(cfg({
+    mode: 'pro', mountingType: 'modular', w: 800, d: 600, fbDepth: 400, lineup: 'right', tiers: []
+  }), db);
+  assert.deepEqual(right.errors, []);
+  assert.equal(qty(right, '419658'), 1, 'правая боковина');
+  assert.equal(qty(right, '419725'), 0, 'справа связки нет');
 });
 
-test('линейка: средний — без боковин, два стыка', () => {
+test('линейка: средний — без боковин, одна связка', () => {
   const result = buildBom(cfg({
     mode: 'pro',
     mountingType: 'modular',
@@ -242,9 +240,9 @@ test('линейка: средний — без боковин, два стык�
   }), db);
   assert.deepEqual(result.errors, []);
   assert.equal(qty(result, '419658'), 0, 'нет боковины');
-  assert.equal(qty(result, '419725'), 2, 'две связки');
-  assert.equal(qty(result, '419840'), 2, 'две промежуточные MP');
-  assert.equal(result.sections.accessories.filter(i => i.art === '419773').reduce((n, i) => n + i.qty, 0), 2, 'два транспортировочных кронштейна');
+  assert.equal(qty(result, '419725'), 1, 'одна связка');
+  assert.equal(qty(result, '419840'), 1, 'одна промежуточная MP');
+  assert.equal(result.sections.accessories.filter(i => i.art === '419773').reduce((n, i) => n + i.qty, 0), 1, 'один транспортировочный кронштейн');
   assert.equal(arts(result, 'plinth').filter(a => a === '419692').length, 0, 'нет боковины цоколя');
 });
 
@@ -578,7 +576,7 @@ test('basic rails: полка OptiMat A добавляет поперечные 
   assert.equal(qty(result, '419740'), 2, 'комплект поперечных реек');
 });
 
-test('basic lineup: три шкафа дают четыре соединительных комплекта', () => {
+test('basic lineup: три шкафа дают две связки', () => {
   const configs = [
     { lineup: 'left', hasSides: true },
     { lineup: 'middle', hasSides: false },
@@ -589,5 +587,5 @@ test('basic lineup: три шкафа дают четыре соединител
     assert.deepEqual(result.errors, []);
     return sum + qty(result, '419725');
   }, 0);
-  assert.equal(total, 4);
+  assert.equal(total, 2);
 });

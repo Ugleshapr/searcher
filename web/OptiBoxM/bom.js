@@ -133,14 +133,13 @@
   }
 
   function getLineup(config) {
-    // Одиночный базовый шкаф может быть «не крайним» — тогда нужны
-    // боковины с другой стороны и соединительный комплект.
-    if (config.mode !== 'pro' && config.lineup === 'single') {
-      return { joints: config.hasSides ? 0 : 1, exposedSides: config.hasSides ? 1 : 0 };
-    }
-    if (config.lineup === 'middle') return { joints: 2, exposedSides: 0 };
-    if (config.lineup === 'left' || config.lineup === 'right') return { joints: 1, exposedSides: 1 };
-    return { joints: 0, exposedSides: 1 };
+    // connectors — количество соединительных комплектов, которые добавляет
+    // этот шкаф. Для линейки из N шкафов всего должно быть N − 1:
+    // комплект добавляет каждый шкаф, кроме последнего.
+    if (config.lineup === 'middle') return { connectors: 1, exposedSides: 0 };
+    if (config.lineup === 'left') return { connectors: 1, exposedSides: 1 };
+    if (config.lineup === 'right') return { connectors: 0, exposedSides: 1 };
+    return { connectors: 0, exposedSides: config.hasSides === false ? 0 : 1 };
   }
 
   function frameKey(config) {
@@ -472,9 +471,9 @@
     if (lineup.exposedSides) {
       add('mounting', frame.side_panels, lineup.exposedSides);
     }
-    if (lineup.joints) {
-      add('mounting', db.accessories?.baying_kit, lineup.joints);
-      if (c.interMp) add('mounting', db.inter_cabinet?.intermediate_mp?.[c.h], lineup.joints);
+    if (lineup.connectors) {
+      add('mounting', db.accessories?.baying_kit, lineup.connectors);
+      if (c.interMp) add('mounting', db.inter_cabinet?.intermediate_mp?.[c.h], lineup.connectors);
     }
 
     // ---------- Базовый режим ----------
@@ -676,8 +675,8 @@
 
     // ---------- Аксессуары ----------
     add('accessories', db.accessories?.eyebolts);
-    if (c.interTransport && lineup.joints) {
-      add('accessories', db.inter_cabinet?.transport_brackets, lineup.joints);
+    if (c.interTransport && lineup.connectors) {
+      add('accessories', db.inter_cabinet?.transport_brackets, lineup.connectors);
     }
 
     if (c.mode === 'pro') {
