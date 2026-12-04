@@ -148,7 +148,7 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 
 ## OptiBox M
 
-- UI: `web/OptiBoxM/index.html`, `app.js`, `preview.js`, `style.css`, `export.js`.
+- UI: `web/OptiBoxM/index.html`, `app.js`, `preview.js`, `style.css`, `export.js`. Modes: Basic (wizard), Standard (single-scroll desk, desktop default), PRO (rail workbench); Standard and PRO share `mode: pro` and differ by `proLayout`.
 - Data: `data.json` (single source; `data.js` is deleted) and `prices.json` (generated from `base.bin.br`).
 - BOM: `bom.js` (`buildBom`, `validateConfig`, `getTierCapacity`), no DOM reads.
 - Lineup: `lineupCabinets` in `app.js`; max 5 cabinets; localStorage key `plOptiboxLineup`; multi-cabinet forces Pro mode; spec scopes `per-cabinet` (default), `merged`, `active`.

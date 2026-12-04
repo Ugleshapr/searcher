@@ -20,6 +20,9 @@ async function init() {
     }
   }
 
+  const savedLayout = localStorage.getItem('plOptiboxProLayout');
+  if (savedLayout === 'pro' || savedLayout === 'standard') proLayout = savedLayout;
+
   const widths = [300, 400, 600, 800, 1000, 1200];
   const wSelect = document.getElementById('sel-w');
   wSelect.innerHTML = widths.map(w => `<option value="${w}" ${w === 800 ? 'selected' : ''}>${w}</option>`).join('');
@@ -64,6 +67,8 @@ async function init() {
     syncFormPosition();
     applyCabinet(lineupCabinets[activeCabinetIndex]);
   } else {
+    const narrow = window.matchMedia('(max-width: 640px)').matches;
+    applyModeUI(narrow ? 'basic' : 'pro');
     lineupCabinets = [captureCabinetConfig()];
     activeCabinetIndex = 0;
     specScope = 'per-cabinet';
@@ -236,6 +241,7 @@ function onCableCompChange() {
 }
 
 var currentMode = 'basic';
+var proLayout = 'standard';
 var previewMode = 'front';
 let tierPreviewPrevMode = null;
 var basicSideRailsQty = 4;
@@ -273,7 +279,9 @@ function applyBasicStep() {
   if (step1) step1.style.display = 'grid';
   if (step2) step2.style.display = (!isBasic || basicStep === 2) ? 'block' : 'none';
   if (step3) step3.style.display = (isBasic && basicStep === 3) ? 'block' : 'none';
-  if (cardHeader) cardHeader.style.display = (isBasic && basicStep === 1) ? 'none' : 'block';
+  if (cardHeader) {
+    cardHeader.style.display = ((isBasic && basicStep === 1) || (!isBasic && proLayout === 'standard')) ? 'none' : 'block';
+  }
   if (paramsTitle) paramsTitle.innerText = isBasic ? 'Габариты шкафа' : 'Параметры шкафа';
   if (wrapBasic) wrapBasic.style.display = isBasic ? 'block' : 'none';
   if (actionBar) actionBar.style.display = (!isBasic || basicStep === 3) ? 'flex' : 'none';
@@ -396,13 +404,18 @@ function onSectioningChange() {
 
 function applyModeUI(mode) {
   currentMode = mode;
-  document.body.classList.toggle('mode-pro', mode === 'pro');
+  const isPro = mode === 'pro';
+  const isStandard = isPro && proLayout === 'standard';
+  const isWorkbench = isPro && proLayout === 'pro';
+  document.body.classList.toggle('mode-pro', isWorkbench);
+  document.body.classList.toggle('mode-standard', isStandard);
   document.body.classList.toggle('mode-basic', mode === 'basic');
   applyBasicStep();
-  if (mode === 'pro') showProSection(activeProSection);
+  if (isPro) showProSection(activeProSection);
 
-  document.getElementById('btn-mode-basic').classList.toggle('active', mode === 'basic');
-  document.getElementById('btn-mode-pro').classList.toggle('active', mode === 'pro');
+  document.getElementById('btn-mode-basic')?.classList.toggle('active', mode === 'basic');
+  document.getElementById('btn-mode-standard')?.classList.toggle('active', isStandard);
+  document.getElementById('btn-mode-pro')?.classList.toggle('active', isWorkbench);
 
   const wrapBasicMount = document.getElementById('wrap-basic-mounting');
   const subBasicRails = document.getElementById('sub-basic-rails');
@@ -444,6 +457,24 @@ function setMode(mode) {
     return;
   }
   applyModeUI(mode);
+  updateProOptionsAvailability();
+  render();
+}
+
+function setInterfaceMode(kind) {
+  if (kind === 'basic') {
+    setMode('basic');
+    return;
+  }
+  proLayout = kind === 'pro' ? 'pro' : 'standard';
+  try {
+    localStorage.setItem('plOptiboxProLayout', proLayout);
+  } catch (e) {}
+  if (currentMode !== 'pro') {
+    setMode('pro');
+    return;
+  }
+  applyModeUI('pro');
   updateProOptionsAvailability();
   render();
 }
