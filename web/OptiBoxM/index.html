@@ -7,13 +7,13 @@
   <title>Конфигуратор OptiBox M | КЭАЗ</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
-  <link rel="stylesheet" href="./style.css?v=2026-12-04-3">
+  <link rel="stylesheet" href="./style.css?v=2026-12-04-9">
 
   <!-- Иконка раздела OptiBox M -->
   <link rel="icon" type="image/png" href="../Icon-32Box.png" sizes="32x32">
   <link rel="shortcut icon" href="../Icon-32Box.png">
 
-  <script src="../theme-init.js?v=2026-12-04-3"></script>
+  <script src="../theme-init.js?v=2026-12-04-9"></script>
 </head>
 <body>
 
@@ -82,6 +82,13 @@
   </div>
 
   <div class="main-grid">
+    <nav class="pro-nav" id="pro-nav" aria-label="Разделы конфигуратора">
+      <button type="button" class="pro-nav__item is-active" data-section="corpus" onclick="showProSection('corpus')"><span class="pro-nav__num">1</span><span class="pro-nav__label">Корпус и двери</span></button>
+      <button type="button" class="pro-nav__item" data-section="sectioning" onclick="showProSection('sectioning')"><span class="pro-nav__num">2</span><span class="pro-nav__label">Секционирование</span><span class="pro-nav__badge" id="nav-sectioning-badge" hidden>!</span></button>
+      <button type="button" class="pro-nav__item" data-section="mounting" onclick="showProSection('mounting')"><span class="pro-nav__num">3</span><span class="pro-nav__label">Монтаж</span></button>
+      <button type="button" class="pro-nav__item" data-section="cable" onclick="showProSection('cable')"><span class="pro-nav__num">4</span><span class="pro-nav__label">Ввод кабеля</span></button>
+      <button type="button" class="pro-nav__item" data-section="door" onclick="showProSection('door')"><span class="pro-nav__num">5</span><span class="pro-nav__label">Дверь и аксессуары</span></button>
+    </nav>
     <!-- Левая колонка -->
     <div class="card">
       <div class="mode-pills">
@@ -89,9 +96,17 @@
         <button type="button" class="mode-pill" id="btn-mode-pro" onclick="setMode('pro')">Продвинутый</button>
       </div>
 
-      <div class="card-header" style="margin-bottom: 0.85rem;">
-        Габариты шкафа
+      <div class="basic-wizard" id="basic-wizard">
+        <button type="button" class="basic-wizard__step is-active" data-step="1" onclick="setBasicStep(1)">1. Габариты</button>
+        <button type="button" class="basic-wizard__step" data-step="2" onclick="setBasicStep(2)">2. Дверь и монтаж</button>
+        <button type="button" class="basic-wizard__step" data-step="3" onclick="setBasicStep(3)">3. Результат</button>
       </div>
+
+      <section class="cabinet-params" id="cabinet-params">
+        <div class="cabinet-params__head">
+          <span id="cabinet-params-title">Параметры шкафа</span>
+        </div>
+        <div id="basic-step-1" class="basic-step dimensions-row">
 
       <div class="form-group">
         <label>Высота (мм)</label>
@@ -117,6 +132,25 @@
         </select>
       </div>
 
+      </div>
+
+      </section>
+
+      <div class="card-header" id="config-card-header" style="margin-bottom: 0.85rem;">
+        <span id="config-card-title">Габариты шкафа</span>
+      </div>
+
+      <div id="basic-step-2" class="basic-step">
+      <div class="form-group" id="basic-door-group" style="margin-bottom: 0.75rem;">
+        <label>Тип двери</label>
+        <select id="sel-basic-door" onchange="onBasicDoorChange()">
+          <option value="solid" selected>Глухая (стандарт)</option>
+          <option value="glass">Обзорная со стеклом</option>
+          <option value="part_glass">Частичное остекление</option>
+          <option value="double">Двустворчатая</option>
+          <option value="none">Без внешней двери</option>
+        </select>
+      </div>
       <div class="form-group" id="wrap-basic-mounting" style="margin-top: 0.85rem;">
         <label>Внутренний монтаж (базовый)</label>
         <select id="sel-basic-mounting" onchange="onBasicMountingChange()">
@@ -169,7 +203,7 @@
           </div>
         </div>
       </div>
-      <div class="form-group" style="margin-top: 0.85rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+      <div class="form-group" id="sides-group" style="margin-top: 0.85rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
         <div id="wrap-lineup" style="display: none;">
           <label>Положение в линейке</label>
           <select id="sel-lineup" onchange="onLineupChange()">
@@ -196,10 +230,16 @@
         </div>
       </div>
 
+      </div>
+
+      <div id="basic-step-3" class="basic-step">
+        <div class="basic-result-note" id="basic-summary">Спецификация активного шкафа справа. Проверьте позиции и скопируйте или выгрузите XLSX.</div>
+      </div>
+
       <!-- Аккордеоны PRO-режима -->
       <div class="pro-accordions" id="pro-accordions" style="display: none;">
         <!-- 1. Двери и сейсмостойкость -->
-        <div class="accordion-item open">
+        <div class="accordion-item open" id="pro-section-corpus">
           <div class="accordion-header" onclick="toggleAccordion(this)">
             <span>1. Двери и корпус</span>
             <i class="fa-solid fa-chevron-down acc-icon"></i>
@@ -229,8 +269,8 @@
         </div>
 
         <!-- 2. Секционирование -->
-        <div class="accordion-item">
-          <div class="accordion-header" onclick="toggleAccordion(this)">
+        <div class="accordion-item" id="pro-section-sectioning">
+          <div class="accordion-header" id="acc-sectioning-header" onclick="toggleAccordion(this)">
             <span>2. Секционирование</span>
             <i class="fa-solid fa-chevron-down acc-icon"></i>
           </div>
@@ -254,6 +294,7 @@
                 <option value="both">Двустороннее</option>
               </select>
             </div>
+            <div id="sectioning-note" class="sectioning-note" style="display: none;"></div>
             <!-- Внутренний кабельный отсек (Правило 15) -->
             <div class="form-group" id="box-cable-comp" style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed var(--border);">
               <label style="font-size: 0.75rem; font-weight: 600;">Внутренний кабельный отсек / шинный опуск</label>
@@ -273,7 +314,7 @@
         </div>
 
         <!-- 3. Внутренний монтаж -->
-        <div class="accordion-item">
+        <div class="accordion-item" id="pro-section-mounting">
           <div class="accordion-header" onclick="toggleAccordion(this)">
             <span>3. Внутренний монтаж</span>
             <i class="fa-solid fa-chevron-down acc-icon"></i>
@@ -341,6 +382,224 @@
                 <span id="din-capacity-text">Суммарная емкость: 0 модулей</span>
               </div>
 
+              <div class="tier-summary">
+                <div>
+                  <div class="tier-summary__title">Ярусы</div>
+                  <div class="tier-summary__meta" id="tier-summary-text">0 · 0 / 0 мм</div>
+                </div>
+                <button type="button" class="btn-tier-edit" onclick="openTierDrawer()">Редактировать</button>
+              </div>
+            </div>
+
+            <!-- Независимый отсек OptiMat A -->
+            <div class="acb-box" id="box-acb" style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed var(--border);">
+              <label class="checkbox-item" id="lbl-acb">
+                <input type="checkbox" id="chk-acb" onchange="onAcbToggle()">
+                <span style="font-weight: 600;">Установить отсек выключателя OptiMat A</span>
+              </label>
+              <div id="acb-depth-hint" style="display: none; font-size: 0.72rem; color: var(--keaz-red); margin-top: 0.25rem; font-weight: 600;">
+                <i class="fa-solid fa-circle-exclamation"></i> Отсек OptiMat A требует ширины и глубины от 600 мм
+              </div>
+
+              <div id="acb-options" style="display: none; margin-top: 0.5rem; padding-left: 1.6rem;">
+                <div class="form-group" style="margin-bottom: 0.4rem;">
+                  <label style="font-size: 0.74rem;">Высота отсека выключателя</label>
+                  <select id="sel-acb-height" onchange="onAcbHeightChange()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                    <option value="600" selected>Высота отсека 600 мм (до 4000 А)</option>
+                    <option value="450">Высота отсека 450 мм (до 1600 А)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0.4rem;">
+                  <label style="font-size: 0.74rem;">Обслуживание отсека</label>
+                  <select id="sel-service-side" onchange="onServiceSideChange()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                    <option value="front" selected>Одностороннее</option>
+                    <option value="both">Двустороннее</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0.4rem;">
+                  <label style="font-size: 0.74rem;">Ширина кабельного шкафа (ограждение ACB)</label>
+                  <select id="sel-service-cable" onchange="render()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
+                    <option value="400" selected>400 мм</option>
+                    <option value="600">600 мм</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 4. Ввод кабеля и заземление -->
+        <div class="accordion-item" id="pro-section-cable">
+          <div class="accordion-header" onclick="toggleAccordion(this)">
+            <span>4. Ввод кабеля и заземление</span>
+            <i class="fa-solid fa-chevron-down acc-icon"></i>
+          </div>
+          <div class="accordion-body">
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label>Ввод кабеля (дно)</label>
+              <select id="sel-cable-entry" onchange="onCableEntryChange()">
+                <option value="standard">Стандартное дно</option>
+                <option value="brush">Щеточный ввод</option>
+                <option value="gland">Панель сальников</option>
+              </select>
+            </div>
+            <div id="sub-cable-glands" style="display: none; margin-bottom: 0.75rem;">
+              <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 0.25rem;">Комплект сальников</label>
+              <select id="sel-gland-type" onchange="render()" style="width: 100%; font-size: 0.75rem; padding: 0.38rem 0.45rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff;">
+                <option value="1">Сальники: на 1 ввод (25 шт)</option>
+                <option value="3" selected>Сальники: на 3 ввода (25 шт)</option>
+                <option value="8">Сальники: на 8 вводов (25 шт)</option>
+              </select>
+            </div>
+            <label class="checkbox-item">
+              <input type="checkbox" id="chk-cable-tray" onchange="render()">
+              <span>Кабельная трасса (лоток)</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" id="chk-emc-rail" onchange="render()">
+              <span>Рейка ЭМС</span>
+            </label>
+            <label class="checkbox-item" id="lbl-busbar-rails">
+              <input type="checkbox" id="chk-busbar-rails" onchange="render()">
+              <span>Комплект реек шинодержателя N/PE под глубину шкафа</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" id="chk-pe-bus" onchange="render()">
+              <span>Кронштейны шины PE</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" id="chk-ground-point" onchange="render()">
+              <span>Центральная точка заземления М8</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 5. Дверь и аксессуары -->
+        <div class="accordion-item" id="pro-section-door">
+          <div class="accordion-header" onclick="toggleAccordion(this)">
+            <span>5. Дверь и аксессуары</span>
+            <i class="fa-solid fa-chevron-down acc-icon"></i>
+          </div>
+          <div class="accordion-body">
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label>Карман для документации</label>
+              <select id="sel-doc-pocket" onchange="render()">
+                <option value="none">Нет</option>
+                <option value="plastic">Пластиковый карман</option>
+                <option value="metal">Металлический карман</option>
+              </select>
+            </div>
+            <label class="checkbox-item">
+              <input type="checkbox" id="chk-handle" onchange="render()">
+              <span>Поворотная ручка с замком</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" id="chk-limiter" onchange="render()">
+              <span>Ограничитель открывания двери</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" id="chk-door-rails" onchange="render()">
+              <span>Дверные рейки</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar" id="action-bar">
+        <span class="action-bar__count" id="action-count">0 позиций</span>
+        <button class="btn-main" id="btn-main-copy" onclick="copyFullSpec(event)">
+          <i class="fa-regular fa-copy"></i> Скопировать
+        </button>
+        <button class="btn-secondary action-bar__xlsx" type="button" onclick="exportLineupXlsx()">
+          <i class="fa-solid fa-file-excel"></i> XLSX
+        </button>
+      </div>
+    </div>
+
+    <!-- Правая колонка: спецификация и эскиз -->
+    <div class="right-column">
+      <!-- Табы переключения вида правой колонки -->
+      <div class="view-tabs" id="right-view-tabs">
+        <button type="button" class="view-tab active" id="tab-view-spec" onclick="setRightView('spec')">
+          <i class="fa-solid fa-list-check"></i> Спецификация
+        </button>
+        <button type="button" class="view-tab" id="tab-view-preview" onclick="setRightView('preview')">
+          <i class="fa-solid fa-image"></i> Эскиз
+        </button>
+      </div>
+
+      <!-- Карточка спецификации -->
+      <div class="card" id="spec-card">
+        <div class="card-header">
+          <span>Результаты комплектации <span id="spec-cabinet-label" class="spec-cabinet-label"></span></span>
+          <span class="counter-badge" id="items-count">Позиций: 0</span>
+        </div>
+
+        <div id="config-alert" class="config-alert" style="display: none;"></div>
+
+        <div class="table-container" id="spec-table-wrap">
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Наименование</th>
+                  <th style="width: 25%;">Артикул</th>
+                  <th class="qty-col">Кол-во</th>
+                </tr>
+              </thead>
+              <tbody id="spec-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="spec-empty" style="display: none; text-align: center; padding: 2.5rem; color: var(--text-muted);"></div>
+        <div id="lineup-specs" style="display: none;"></div>
+      </div>
+
+      <!-- Карточка эскиза оболочки -->
+      <div class="card" id="preview-card" style="display: none;">
+        <div class="card-header" style="margin-bottom: 0.65rem;">
+          <span>Эскиз оболочки</span>
+          <button type="button"
+                  id="preview-mode-toggle"
+                  class="preview-mode-switch"
+                  title="Вид: Фасад"
+                  onclick="togglePreviewMode()"
+                  aria-label="Вид: Фасад"></button>
+        </div>
+
+        <!-- Информационный статус-бар эскиза -->
+        <div class="preview-status-bar" id="preview-status-bar">
+          <div class="status-chip" id="chip-dimensions" title="Габариты В×Ш×Г (мм)">
+            <i class="fa-solid fa-ruler-combined"></i>
+            <span class="status-chip-label">Габариты:</span>
+            <span class="status-chip-val" id="status-dim">2000×800×600</span>
+          </div>
+          <div class="status-chip" id="chip-height" title="Полезная высота модульного монтажа">
+            <i class="fa-solid fa-arrows-up-down"></i>
+            <span class="status-chip-label">Высота:</span>
+            <span class="status-chip-val" id="status-height">—</span>
+          </div>
+          <div class="status-chip" id="chip-modules" title="Суммарная емкость DIN-модулей">
+            <i class="fa-solid fa-cubes"></i>
+            <span class="status-chip-label">Модулей:</span>
+            <span class="status-chip-val" id="status-modules">—</span>
+          </div>
+        </div>
+
+        <div id="cabinet-preview-root" style="width: 100%; min-height: 420px; display: flex; justify-content: center; align-items: center; background: #fafbfc; border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem 1rem;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="drawer-overlay" id="tier-drawer-overlay" onclick="closeTierDrawer()"></div>
+  <aside class="drawer drawer--tiers" id="tier-drawer" aria-hidden="true" aria-label="Редактор ярусов">
+    <div class="drawer__head">
+      <span>Редактор ярусов</span>
+      <button type="button" class="drawer__close" onclick="closeTierDrawer()" aria-label="Закрыть">×</button>
+    </div>
+    <div class="drawer__body">
+      <div class="tier-editor__controls">
               <!-- Кнопки быстрого добавления ярусов -->
               <div style="margin-bottom: 0.75rem;">
                 <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text); margin-bottom: 0.35rem;">
@@ -427,212 +686,23 @@
                 </div>
                 <div id="tier-stack-list" class="tier-stack-list"></div>
               </div>
-            </div>
-
-            <!-- Независимый отсек OptiMat A -->
-            <div class="acb-box" id="box-acb" style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed var(--border);">
-              <label class="checkbox-item" id="lbl-acb">
-                <input type="checkbox" id="chk-acb" onchange="onAcbToggle()">
-                <span style="font-weight: 600;">Установить отсек выключателя OptiMat A</span>
-              </label>
-              <div id="acb-depth-hint" style="display: none; font-size: 0.72rem; color: var(--keaz-red); margin-top: 0.25rem; font-weight: 600;">
-                <i class="fa-solid fa-circle-exclamation"></i> Отсек OptiMat A требует ширины и глубины от 600 мм
-              </div>
-
-              <div id="acb-options" style="display: none; margin-top: 0.5rem; padding-left: 1.6rem;">
-                <div class="form-group" style="margin-bottom: 0.4rem;">
-                  <label style="font-size: 0.74rem;">Высота отсека выключателя</label>
-                  <select id="sel-acb-height" onchange="onAcbHeightChange()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
-                    <option value="600" selected>Высота отсека 600 мм (до 4000 А)</option>
-                    <option value="450">Высота отсека 450 мм (до 1600 А)</option>
-                  </select>
-                </div>
-                <div class="form-group" style="margin-bottom: 0.4rem;">
-                  <label style="font-size: 0.74rem;">Обслуживание отсека</label>
-                  <select id="sel-service-side" onchange="onServiceSideChange()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
-                    <option value="front" selected>Одностороннее</option>
-                    <option value="both">Двустороннее</option>
-                  </select>
-                </div>
-                <div class="form-group" style="margin-bottom: 0.4rem;">
-                  <label style="font-size: 0.74rem;">Ширина кабельного шкафа (ограждение ACB)</label>
-                  <select id="sel-service-cable" onchange="render()" style="font-size: 0.75rem; padding: 0.38rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff; color: var(--text);">
-                    <option value="400" selected>400 мм</option>
-                    <option value="600">600 мм</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- 4. Ввод кабеля и заземление -->
-        <div class="accordion-item">
-          <div class="accordion-header" onclick="toggleAccordion(this)">
-            <span>4. Ввод кабеля и заземление</span>
-            <i class="fa-solid fa-chevron-down acc-icon"></i>
-          </div>
-          <div class="accordion-body">
-            <div class="form-group" style="margin-bottom: 0.75rem;">
-              <label>Ввод кабеля (дно)</label>
-              <select id="sel-cable-entry" onchange="onCableEntryChange()">
-                <option value="standard">Стандартное дно</option>
-                <option value="brush">Щеточный ввод</option>
-                <option value="gland">Панель сальников</option>
-              </select>
-            </div>
-            <div id="sub-cable-glands" style="display: none; margin-bottom: 0.75rem;">
-              <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 0.25rem;">Комплект сальников</label>
-              <select id="sel-gland-type" onchange="render()" style="width: 100%; font-size: 0.75rem; padding: 0.38rem 0.45rem; border-radius: 6px; border: 1px solid var(--border); background: #ffffff;">
-                <option value="1">Сальники: на 1 ввод (25 шт)</option>
-                <option value="3" selected>Сальники: на 3 ввода (25 шт)</option>
-                <option value="8">Сальники: на 8 вводов (25 шт)</option>
-              </select>
-            </div>
-            <label class="checkbox-item">
-              <input type="checkbox" id="chk-cable-tray" onchange="render()">
-              <span>Кабельная трасса (лоток)</span>
-            </label>
-            <label class="checkbox-item">
-              <input type="checkbox" id="chk-emc-rail" onchange="render()">
-              <span>Рейка ЭМС</span>
-            </label>
-            <label class="checkbox-item" id="lbl-busbar-rails">
-              <input type="checkbox" id="chk-busbar-rails" onchange="render()">
-              <span>Комплект реек шинодержателя N/PE под глубину шкафа</span>
-            </label>
-            <label class="checkbox-item">
-              <input type="checkbox" id="chk-pe-bus" onchange="render()">
-              <span>Кронштейны шины PE</span>
-            </label>
-            <label class="checkbox-item">
-              <input type="checkbox" id="chk-ground-point" onchange="render()">
-              <span>Центральная точка заземления М8</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- 5. Дверь и аксессуары -->
-        <div class="accordion-item">
-          <div class="accordion-header" onclick="toggleAccordion(this)">
-            <span>5. Дверь и аксессуары</span>
-            <i class="fa-solid fa-chevron-down acc-icon"></i>
-          </div>
-          <div class="accordion-body">
-            <div class="form-group" style="margin-bottom: 0.75rem;">
-              <label>Карман для документации</label>
-              <select id="sel-doc-pocket" onchange="render()">
-                <option value="none">Нет</option>
-                <option value="plastic">Пластиковый карман</option>
-                <option value="metal">Металлический карман</option>
-              </select>
-            </div>
-            <label class="checkbox-item">
-              <input type="checkbox" id="chk-handle" onchange="render()">
-              <span>Поворотная ручка с замком</span>
-            </label>
-            <label class="checkbox-item">
-              <input type="checkbox" id="chk-limiter" onchange="render()">
-              <span>Ограничитель открывания двери</span>
-            </label>
-            <label class="checkbox-item">
-              <input type="checkbox" id="chk-door-rails" onchange="render()">
-              <span>Дверные рейки</span>
-            </label>
-          </div>
-        </div>
       </div>
-
-      <button class="btn-main" onclick="copyFullSpec(event)">
-        <i class="fa-regular fa-copy"></i> Скопировать спецификацию
-      </button>
-    </div>
-
-    <!-- Правая колонка: спецификация и эскиз -->
-    <div class="right-column">
-      <!-- Табы переключения вида правой колонки -->
-      <div class="view-tabs" id="right-view-tabs">
-        <button type="button" class="view-tab active" id="tab-view-both" onclick="setRightView('both')">
-          <i class="fa-solid fa-table-columns"></i> Эскиз и спецификация
-        </button>
-        <button type="button" class="view-tab" id="tab-view-preview" onclick="setRightView('preview')">
-          <i class="fa-solid fa-image"></i> Только эскиз
-        </button>
-        <button type="button" class="view-tab" id="tab-view-spec" onclick="setRightView('spec')">
-          <i class="fa-solid fa-list-check"></i> Только спецификация
-        </button>
-      </div>
-
-      <!-- Карточка спецификации -->
-      <div class="card" id="spec-card">
-        <div class="card-header">
-          <span>Результаты комплектации <span id="spec-cabinet-label" class="spec-cabinet-label"></span></span>
-          <span class="counter-badge" id="items-count">Позиций: 0</span>
+      <div class="tier-editor__preview">
+        <div class="tier-editor__preview-head">
+          <span>Эскиз · внутренний монтаж</span>
+          <span class="tier-editor__preview-note">обновляется при изменении ярусов</span>
         </div>
-
-        <div id="config-alert" class="config-alert" style="display: none;"></div>
-
-        <div class="table-container" id="spec-table-wrap">
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr>
-                  <th>Наименование</th>
-                  <th style="width: 25%;">Артикул</th>
-                  <th class="qty-col">Кол-во</th>
-                </tr>
-              </thead>
-              <tbody id="spec-table-body"></tbody>
-            </table>
-          </div>
-        </div>
-        <div id="spec-empty" style="display: none; text-align: center; padding: 2.5rem; color: var(--text-muted);"></div>
-        <div id="lineup-specs" style="display: none;"></div>
-      </div>
-
-      <!-- Карточка эскиза оболочки -->
-      <div class="card" id="preview-card">
-        <div class="card-header" style="margin-bottom: 0.65rem;">
-          <span>Эскиз оболочки</span>
-          <button type="button"
-                  id="preview-mode-toggle"
-                  class="preview-mode-switch"
-                  title="Вид: Фасад"
-                  onclick="togglePreviewMode()"
-                  aria-label="Вид: Фасад"></button>
-        </div>
-
-        <!-- Информационный статус-бар эскиза -->
-        <div class="preview-status-bar" id="preview-status-bar">
-          <div class="status-chip" id="chip-dimensions" title="Габариты В×Ш×Г (мм)">
-            <i class="fa-solid fa-ruler-combined"></i>
-            <span class="status-chip-label">Габариты:</span>
-            <span class="status-chip-val" id="status-dim">2000×800×600</span>
-          </div>
-          <div class="status-chip" id="chip-height" title="Полезная высота модульного монтажа">
-            <i class="fa-solid fa-arrows-up-down"></i>
-            <span class="status-chip-label">Высота:</span>
-            <span class="status-chip-val" id="status-height">—</span>
-          </div>
-          <div class="status-chip" id="chip-modules" title="Суммарная емкость DIN-модулей">
-            <i class="fa-solid fa-cubes"></i>
-            <span class="status-chip-label">Модулей:</span>
-            <span class="status-chip-val" id="status-modules">—</span>
-          </div>
-        </div>
-
-        <div id="cabinet-preview-root" style="width: 100%; min-height: 420px; display: flex; justify-content: center; align-items: center; background: #fafbfc; border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem 1rem;"></div>
+        <div id="tier-preview-root" class="tier-preview-root"></div>
       </div>
     </div>
-  </div>
+  </aside>
 
   <div id="toast" class="toast">Скопировано в буфер обмена!</div>
 
-  <script src="../src/modules/utils/settings.js?v=2026-12-04-3"></script>
-  <script src="./bom.js?v=2026-12-04-3"></script>
-  <script src="./preview.js?v=2026-12-04-3"></script>
-  <script src="./export.js?v=2026-12-04-3"></script>
-  <script src="./app.js?v=2026-12-04-3"></script>
+  <script src="../src/modules/utils/settings.js?v=2026-12-04-9"></script>
+  <script src="./bom.js?v=2026-12-04-9"></script>
+  <script src="./preview.js?v=2026-12-04-9"></script>
+  <script src="./export.js?v=2026-12-04-9"></script>
+  <script src="./app.js?v=2026-12-04-9"></script>
 </body>
 </html>

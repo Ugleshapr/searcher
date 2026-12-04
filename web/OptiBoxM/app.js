@@ -43,12 +43,15 @@ async function init() {
     });
   }
 
+  document.body.classList.add('mode-basic');
+  applyBasicStep();
   updateDimensions();
   updateFbDepthOptions();
   updateCableCompartmentOptions();
   updateServiceCableOptions();
   updateLineupVisibility();
   initAccordions();
+  initProRail();
   const savedLineup = loadLineup();
   if (savedLineup) {
     lineupCabinets = savedLineup.cabinets;
@@ -67,6 +70,18 @@ async function init() {
     syncFormPosition();
     render();
   }
+
+  const narrowQuery = window.matchMedia('(max-width: 640px)');
+  if (narrowQuery.matches && lineupCabinets.length <= 1 && currentMode === 'pro') {
+    setMode('basic');
+  }
+  let wasNarrow = narrowQuery.matches;
+  narrowQuery.addEventListener('change', event => {
+    if (event.matches && !wasNarrow && lineupCabinets.length <= 1 && currentMode === 'pro') {
+      setMode('basic');
+    }
+    wasNarrow = event.matches;
+  });
 }
 
 function updateServiceCableOptions() {
@@ -82,6 +97,37 @@ function updateServiceCableOptions() {
 function onServiceSideChange() {
   updateServiceCableOptions();
   render();
+}
+
+function openTierDrawer() {
+  const drawer = document.getElementById('tier-drawer');
+  const overlay = document.getElementById('tier-drawer-overlay');
+  if (!drawer || !overlay) return;
+  drawer.classList.add('is-open');
+  drawer.setAttribute('aria-hidden', 'false');
+  overlay.classList.add('is-open');
+  document.body.classList.add('drawer-open');
+  if (tierPreviewPrevMode === null) tierPreviewPrevMode = previewMode;
+  if (typeof setPreviewMode === 'function') setPreviewMode('inner');
+  renderTierList();
+  render();
+}
+
+function closeTierDrawer() {
+  const drawer = document.getElementById('tier-drawer');
+  const overlay = document.getElementById('tier-drawer-overlay');
+  const wasOpen = !!drawer?.classList.contains('is-open');
+  if (drawer) {
+    drawer.classList.remove('is-open');
+    drawer.setAttribute('aria-hidden', 'true');
+  }
+  if (overlay) overlay.classList.remove('is-open');
+  document.body.classList.remove('drawer-open');
+  if (wasOpen && tierPreviewPrevMode !== null) {
+    if (typeof setPreviewMode === 'function') setPreviewMode(tierPreviewPrevMode);
+    tierPreviewPrevMode = null;
+    render();
+  }
 }
 
 function initAccordions() {
@@ -100,6 +146,9 @@ function initAccordions() {
     header.addEventListener('click', () => {
       header.setAttribute('aria-expanded', item && item.classList.contains('open') ? 'true' : 'false');
     });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeTierDrawer();
   });
 }
 
@@ -183,6 +232,7 @@ function onCableCompChange() {
 
 var currentMode = 'basic';
 var previewMode = 'front';
+let tierPreviewPrevMode = null;
 var basicSideRailsQty = 4;
 var basicCrossRailsQty = 2;
 
@@ -193,10 +243,93 @@ let lineupDragIndex = null;
 let applyingCabinet = false;
 let specScope = 'per-cabinet';
 let lineupReady = false;
+let activeProSection = 'corpus';
+let basicStep = 1;
 const LINEUP_KEY = 'plOptiboxLineup';
+
+function setBasicStep(step) {
+  basicStep = Math.min(3, Math.max(1, Number(step) || 1));
+  applyBasicStep();
+}
+
+function applyBasicStep() {
+  const isBasic = currentMode === 'basic';
+  const wizard = document.getElementById('basic-wizard');
+  const params = document.getElementById('cabinet-params');
+  const paramsTitle = document.getElementById('cabinet-params-title');
+  const step1 = document.getElementById('basic-step-1');
+  const step2 = document.getElementById('basic-step-2');
+  const step3 = document.getElementById('basic-step-3');
+  const cardHeader = document.getElementById('config-card-header');
+  const wrapBasic = document.getElementById('wrap-basic-mounting');
+  const actionBar = document.getElementById('action-bar');
+  if (wizard) wizard.style.display = isBasic ? 'flex' : 'none';
+  if (params) params.style.display = (!isBasic || basicStep === 1) ? 'block' : 'none';
+  if (step1) step1.style.display = 'grid';
+  if (step2) step2.style.display = (!isBasic || basicStep === 2) ? 'block' : 'none';
+  if (step3) step3.style.display = (isBasic && basicStep === 3) ? 'block' : 'none';
+  if (cardHeader) cardHeader.style.display = (isBasic && basicStep === 1) ? 'none' : 'block';
+  if (paramsTitle) paramsTitle.innerText = isBasic ? 'Габариты шкафа' : 'Параметры шкафа';
+  if (wrapBasic) wrapBasic.style.display = isBasic ? 'block' : 'none';
+  if (actionBar) actionBar.style.display = (!isBasic || basicStep === 3) ? 'flex' : 'none';
+  document.querySelectorAll('.basic-wizard__step').forEach(button => {
+    button.classList.toggle('is-active', Number(button.dataset.step) === basicStep);
+  });
+  if (isBasic) {
+    const title = document.getElementById('config-card-title');
+    const titles = { 1: 'Габариты шкафа', 2: 'Дверь и монтаж', 3: 'Результат' };
+    if (title) title.innerText = titles[basicStep] || 'Параметры';
+  }
+}
+
+function showProSection(section) {
+  activeProSection = section || 'corpus';
+  const titles = {
+    corpus: 'Корпус и двери',
+    sectioning: 'Секционирование',
+    mounting: 'Монтаж',
+    cable: 'Ввод кабеля и заземление',
+    door: 'Дверь и аксессуары'
+  };
+  const title = document.getElementById('config-card-title');
+  if (title && currentMode === 'pro') title.innerText = titles[activeProSection] || 'Параметры';
+  document.querySelectorAll('.pro-nav__item').forEach(button => {
+    button.classList.toggle('is-active', button.dataset.section === activeProSection);
+  });
+  document.querySelectorAll('.pro-accordions .accordion-item').forEach(item => {
+    const active = item.id === 'pro-section-' + activeProSection;
+    item.classList.toggle('is-active', active);
+    if (active) item.classList.add('open');
+  });
+}
+
+function initProRail() {
+  const nav = document.getElementById('pro-nav');
+  const grid = document.querySelector('.main-grid');
+  if (!nav || !grid) return;
+  const expand = () => grid.classList.add('rail-expanded');
+  const collapse = () => {
+    if (nav.matches(':hover') || nav.contains(document.activeElement)) return;
+    grid.classList.remove('rail-expanded');
+  };
+  nav.addEventListener('mouseenter', expand);
+  nav.addEventListener('mouseleave', collapse);
+  nav.addEventListener('focusin', expand);
+  nav.addEventListener('focusout', () => requestAnimationFrame(collapse));
+  nav.querySelectorAll('.pro-nav__item').forEach(item => {
+    item.addEventListener('click', () => {
+      item.blur();
+      requestAnimationFrame(collapse);
+    });
+  });
+}
 
 function applyModeUI(mode) {
   currentMode = mode;
+  document.body.classList.toggle('mode-pro', mode === 'pro');
+  document.body.classList.toggle('mode-basic', mode === 'basic');
+  applyBasicStep();
+  if (mode === 'pro') showProSection(activeProSection);
 
   document.getElementById('btn-mode-basic').classList.toggle('active', mode === 'basic');
   document.getElementById('btn-mode-pro').classList.toggle('active', mode === 'pro');
@@ -205,6 +338,9 @@ function applyModeUI(mode) {
   const subBasicRails = document.getElementById('sub-basic-rails');
   const selBasicMount = document.getElementById('sel-basic-mounting');
   const proAccs = document.getElementById('pro-accordions');
+  const sidesGroup = document.getElementById('sides-group');
+  const step2 = document.getElementById('basic-step-2');
+  const actionBar = document.getElementById('action-bar');
 
   if (mode === 'pro') {
     if (wrapBasicMount) wrapBasicMount.style.display = 'none';
@@ -215,6 +351,15 @@ function applyModeUI(mode) {
       subBasicRails.style.display = (selBasicMount && selBasicMount.value === 'rails') ? 'block' : 'none';
     }
     if (proAccs) proAccs.style.display = 'none';
+  }
+
+  // В Pro «связи линейки» показываем после активного раздела, в Basic — внутри шага 2.
+  if (sidesGroup) {
+    if (mode === 'pro' && actionBar) {
+      actionBar.parentNode.insertBefore(sidesGroup, actionBar);
+    } else if (step2) {
+      step2.appendChild(sidesGroup);
+    }
   }
 
   updateLineupVisibility();
@@ -259,6 +404,10 @@ function updateLineupVisibility() {
   if (sub) {
     if (isPro) sub.style.display = lineup === 'single' ? 'none' : 'block';
     else sub.style.display = (sides && !sides.checked) ? 'block' : 'none';
+  }
+  const sidesGroup = document.getElementById('sides-group');
+  if (sidesGroup) {
+    sidesGroup.style.display = isPro ? ((sub && sub.style.display !== 'none') ? 'block' : 'none') : 'block';
   }
 }
 
@@ -381,8 +530,23 @@ function onPlinthChange() {
   render();
 }
 
+function onBasicDoorChange() {
+  const basicDoor = document.getElementById('sel-basic-door');
+  const proDoor = document.getElementById('sel-door-type');
+  if (proDoor && basicDoor && proDoor.value !== basicDoor.value) {
+    proDoor.value = basicDoor.value;
+    onDoorTypeChange();
+    return;
+  }
+  render();
+}
+
 function onDoorTypeChange() {
   const selDoor = document.getElementById('sel-door-type');
+  const basicDoor = document.getElementById('sel-basic-door');
+  if (selDoor && basicDoor && basicDoor.value !== selDoor.value) {
+    basicDoor.value = selDoor.value;
+  }
   if (selDoor && selDoor.value === 'none') {
     previewMode = 'inner';
     const btn = document.getElementById('preview-mode-toggle');
@@ -1050,6 +1214,7 @@ function onMountingTypeChange() {
 
   if (subMp) subMp.style.display = (type === 'mp_2mm' || type === 'mp_3mm') ? 'block' : 'none';
   if (subModular) subModular.style.display = (type === 'modular') ? 'block' : 'none';
+  if (type !== 'modular') closeTierDrawer();
 
   if (type === 'modular') {
     renderTierList();
@@ -1102,29 +1267,26 @@ function updateModularHeightIndicator() {
   if (capTextEl) {
     capTextEl.innerText = `Суммарная емкость: ${totalModules} модулей`;
   }
+  const summaryEl = document.getElementById('tier-summary-text');
+  if (summaryEl) {
+    summaryEl.innerText = `${modularTiers.length} · ${used} / ${total} мм`;
+  }
 }
 
-var currentRightView = 'both';
+var currentRightView = 'spec';
 
 function setRightView(view) {
-  currentRightView = view;
+  currentRightView = view === 'preview' ? 'preview' : 'spec';
   const specCard = document.getElementById('spec-card');
   const previewCard = document.getElementById('preview-card');
 
   document.querySelectorAll('.view-tab').forEach(b => b.classList.remove('active'));
-  const activeBtn = document.getElementById(`tab-view-${view}`);
+  const activeBtn = document.getElementById(`tab-view-${currentRightView}`);
   if (activeBtn) activeBtn.classList.add('active');
 
-  if (view === 'both') {
-    if (specCard) specCard.style.display = 'block';
-    if (previewCard) previewCard.style.display = 'block';
-  } else if (view === 'preview') {
-    if (specCard) specCard.style.display = 'none';
-    if (previewCard) previewCard.style.display = 'block';
-  } else if (view === 'spec') {
-    if (specCard) specCard.style.display = 'block';
-    if (previewCard) previewCard.style.display = 'none';
-  }
+  if (specCard) specCard.style.display = currentRightView === 'spec' ? 'block' : 'none';
+  if (previewCard) previewCard.style.display = currentRightView === 'preview' ? 'block' : 'none';
+  document.body.classList.toggle('view-preview', currentRightView === 'preview');
 }
 
 function updateMountingOptionsAvailability() {
@@ -1398,6 +1560,15 @@ function getConfig() {
   };
 }
 
+function syncLineupHeights() {
+  if (lineupCabinets.length <= 1) return;
+  const h = parseInt(document.getElementById('sel-h')?.value) || 0;
+  if (!h) return;
+  lineupCabinets.forEach(cabinet => {
+    if (cabinet) cabinet.h = h;
+  });
+}
+
 function render() {
   if (!DB) return;
 
@@ -1410,6 +1581,7 @@ function render() {
     }
     syncLineupPositions();
     syncFormPosition();
+    syncLineupHeights();
   }
 
   const config = getConfig();
@@ -1445,16 +1617,44 @@ function render() {
 
   renderCabinetPreview(config, result);
   updateStatusBar(config, result);
+  syncActionBar(config);
   renderLineup();
   if (!applyingCabinet && lineupReady) saveLineup();
+}
+
+function isSectioningWarning(text) {
+  return /^(4a:|4b:|Двустороннее обслуживание|Секционная дверь)/.test(text);
+}
+
+function renderSectioningNote(warnings) {
+  const note = document.getElementById('sectioning-note');
+  const badge = document.getElementById('nav-sectioning-badge');
+  const header = document.getElementById('acc-sectioning-header');
+  const has = warnings.length > 0;
+  if (badge) badge.hidden = !has;
+  if (header) header.classList.toggle('has-warning', has);
+  if (!note) return;
+  if (!has) {
+    note.style.display = 'none';
+    note.innerHTML = '';
+    return;
+  }
+  note.style.display = 'block';
+  note.innerHTML = `<div class="sectioning-note__title">Ручная проверка</div><ul>${warnings.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>`;
 }
 
 function renderConfigAlert(result) {
   const el = document.getElementById('config-alert');
   if (!el) return;
+  const warnings = result.warnings || [];
+  const isPro = currentMode === 'pro';
+  const sectioning = isPro ? warnings.filter(isSectioningWarning) : [];
+  const otherWarnings = isPro ? warnings.filter(text => !isSectioningWarning(text)) : warnings;
+  renderSectioningNote(sectioning);
+
   const items = [];
   (result.errors || []).forEach(text => items.push({ kind: 'error', text: text }));
-  (result.warnings || []).forEach(text => items.push({ kind: 'warning', text: text }));
+  otherWarnings.forEach(text => items.push({ kind: 'warning', text: text }));
   if (!items.length) {
     el.style.display = 'none';
     el.innerHTML = '';
@@ -1544,6 +1744,26 @@ function renderSpecTable(result) {
     if (emptyEl) emptyEl.style.display = 'none';
   }
   resetMultiSelect();
+}
+
+function syncActionBar(config) {
+  const src = document.getElementById('items-count');
+  const count = (src?.innerText || '').replace(/[^0-9]/g, '') || '0';
+  const actionCount = document.getElementById('action-count');
+  if (actionCount) actionCount.innerText = `${count} поз.`;
+
+  const summary = document.getElementById('basic-summary');
+  if (summary && config) {
+    const doorLabels = {
+      solid: 'глухая', glass: 'со стеклом', part_glass: 'частичное остекление',
+      double: 'двустворчатая', front_panels: 'лицевые панели', sectional: 'секционная', none: 'без двери'
+    };
+    const mountLabels = {
+      mp: 'сплошная МП', rails: 'рейки', none: 'без монтажа'
+    };
+    const plinth = config.plinth && config.plinth !== '0' ? `цоколь ${config.plinth} мм` : 'без цоколя';
+    summary.innerText = `${config.h}×${config.w}×${config.d} мм · ${plinth} · дверь: ${doorLabels[config.doorType] || config.doorType} · монтаж: ${mountLabels[config.basicMounting] || config.basicMounting}. Позиций в спецификации: ${count}.`;
+  }
 }
 
 function updateStatusBar(config, result) {
@@ -1664,7 +1884,7 @@ function renderLineup() {
       ondrop="onLineupDrop(event, ${index})"
       ondragend="onLineupDragEnd(event)">
       <span class="lineup-num">#${index + 1}</span>
-      <span class="lineup-dims">${cabinet.h}×${cabinet.w}×${cabinet.d}</span>
+      <span class="lineup-dims">Ш ${cabinet.w}</span>
       <span class="lineup-pos">${positionLabel(cabinet.lineup)}</span>
       ${lineupCabinets.length > 1 ? `<button type="button" class="lineup-item__remove" title="Удалить шкаф" aria-label="Удалить шкаф ${index + 1}" onclick="removeCabinet(event, ${index})">×</button>` : ''}
     </div>
@@ -1783,6 +2003,7 @@ function applyCabinet(cabinet) {
     setChecked('chk-inter-transport', cabinet.interTransport);
     setValue('sel-lineup', cabinet.lineup || 'single');
     setValue('sel-door-type', cabinet.doorType || 'solid');
+    setValue('sel-basic-door', cabinet.doorType || 'solid');
     setValue('sel-mounting-type', cabinet.mountingType || 'mp_2mm');
     setValue('sel-sectioning-form', cabinet.sectioningForm || '3a');
     setValue('sel-sectioning-service', cabinet.sectioningService || 'front');
@@ -1917,7 +2138,7 @@ function renderPerCabinetSpecs(result) {
       <div class="cabinet-spec">
         <div class="cabinet-spec__head">
           <span>Шкаф #${index + 1} · ${positionLabel(cabinet.lineup)}</span>
-          <span class="cabinet-spec__meta">${cabinet.h}×${cabinet.w}×${cabinet.d} мм · ${cabinet.mode === 'pro' ? 'продвинутый' : 'базовый'}</span>
+          <span class="cabinet-spec__meta">Ш ${cabinet.w} · Г ${cabinet.d} мм · ${cabinet.mode === 'pro' ? 'продвинутый' : 'базовый'}</span>
         </div>
         <table><tbody>${rows}</tbody></table>
         <div class="cabinet-spec__total">Позиций: ${count}</div>
