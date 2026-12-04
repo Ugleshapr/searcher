@@ -397,6 +397,8 @@ function applyModeUI(mode) {
   document.getElementById('btn-mode-basic')?.classList.toggle('active', mode === 'basic');
   document.getElementById('btn-mode-standard')?.classList.toggle('active', isStandard);
   document.getElementById('btn-mode-pro')?.classList.toggle('active', isWorkbench);
+  const tierTitle = document.querySelector('.tier-summary__title');
+  if (tierTitle) tierTitle.innerText = isStandard ? 'Функциональные блоки' : 'Ярусы';
 
   const wrapBasicMount = document.getElementById('wrap-basic-mounting');
   const subBasicRails = document.getElementById('sub-basic-rails');
@@ -1049,6 +1051,45 @@ function addModularTier(type, height) {
   renderTierList();
   updateModularHeightIndicator();
   render();
+  return newTier;
+}
+
+function addStandardBlock() {
+  const height = parseInt(document.getElementById('sel-std-block-h')?.value) || 200;
+  const purpose = document.getElementById('sel-std-block-purpose')?.value || 'panel';
+  if (purpose === 'din150' || purpose === 'din200') {
+    addModularTier(purpose);
+    return;
+  }
+  const tier = addModularTier('blind', height);
+  if (tier) {
+    tier.name = purpose === 'free'
+      ? `Свободное место ${height} мм (переднее закрытие)`
+      : `Функциональный блок ${height} мм (монтажная панель)`;
+    renderTierList();
+    renderStandardBlockList();
+  }
+}
+
+function renderStandardBlockList() {
+  const list = document.getElementById('standard-block-list');
+  if (!list) return;
+  if (!modularTiers.length) {
+    list.innerHTML = '<div class="standard-block-empty">Функциональные блоки не добавлены.</div>';
+    return;
+  }
+  list.innerHTML = modularTiers.map((tier, index) => `
+    <div class="standard-block-item">
+      <span class="standard-block-item__name">${escapeHtml(tier.name)}</span>
+      <span class="standard-block-item__h">${tier.height} мм</span>
+      <div class="standard-block-item__actions">
+        <button type="button" title="Выше" onclick="moveModularTier(${index}, -1)" ${index === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" title="Ниже" onclick="moveModularTier(${index}, 1)" ${index === modularTiers.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" title="Дублировать" onclick="duplicateModularTier(${tier.id})">⧉</button>
+        <button type="button" title="Удалить" onclick="removeModularTier(${tier.id})">×</button>
+      </div>
+    </div>
+  `).join('');
 }
 
 function removeModularTier(id) {
@@ -1747,6 +1788,7 @@ function render() {
   renderCabinetPreview(config, result);
   updateStatusBar(config, result);
   syncSpecActions();
+  renderStandardBlockList();
   renderLineup();
   if (!applyingCabinet && lineupReady) saveLineup();
 }

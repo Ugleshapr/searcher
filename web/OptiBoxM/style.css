@@ -906,6 +906,59 @@ select:focus {
   color: var(--text-muted);
   margin-top: 0.15rem;
 }
+.standard-block-editor {
+  display: none;
+  margin-bottom: 0.75rem;
+  padding: 0.55rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+body.mode-standard .standard-block-editor { display: block; }
+body.mode-standard .btn-tier-edit { display: none; }
+.standard-block-add {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.standard-block-add select {
+  min-width: 0;
+  font-size: 0.72rem;
+  padding: 0.35rem 0.4rem;
+  border-radius: 6px;
+}
+.standard-block-add select:first-child { width: 100px; flex: 0 0 100px; }
+.standard-block-add select:nth-child(2) { flex: 1; }
+.standard-block-add .btn-tier-add { flex: 0 0 auto; }
+.standard-block-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+.standard-block-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 6px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+}
+.standard-block-item__name { flex: 1; min-width: 0; }
+.standard-block-item__h { color: var(--text-muted); white-space: nowrap; }
+.standard-block-item__actions { display: flex; gap: 0.1rem; }
+.standard-block-item__actions button {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 0.15rem;
+  font-size: 0.75rem;
+}
+.standard-block-item__actions button:hover { color: var(--color-primary); }
+.standard-block-empty { color: var(--text-muted); font-size: 0.7rem; font-style: italic; }
 .btn-tier-edit {
   border: 1px solid var(--color-primary);
   background: var(--card-bg);

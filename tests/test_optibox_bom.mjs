@@ -589,3 +589,23 @@ test('basic lineup: три шкафа дают две связки', () => {
   }, 0);
   assert.equal(total, 2);
 });
+
+test('секционирование: 3b+ выбирает верхнее ограждение по глубине шкафа', () => {
+  const base = {
+    mode: 'pro',
+    mountingType: 'modular',
+    w: 600,
+    d: 600,
+    fbDepth: 400,
+    tiers: []
+  };
+  const low = buildBom(cfg({ ...base, sectioningForm: '3a' }), db);
+  assert.equal(qty(low, '419183'), 1, '3a: ограждение по глубине ФБ');
+  assert.equal(qty(low, '419184'), 0);
+
+  for (const form of ['3b', '4a', '4b']) {
+    const high = buildBom(cfg({ ...base, sectioningForm: form }), db);
+    assert.equal(qty(high, '419184'), 1, form + ': ограждение по глубине шкафа');
+    assert.equal(qty(high, '419183'), 0);
+  }
+});

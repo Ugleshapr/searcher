@@ -575,7 +575,8 @@
           add('mounting', db.cross_rails?.[c.d]);
         }
 
-        add('mounting', getGuard(db, 'upper', effectiveWidth, c.fbDepth));
+        const upperGuardDepth = SECTIONING_HIGH.includes(c.sectioningForm) ? c.d : c.fbDepth;
+        add('mounting', getGuard(db, 'upper', effectiveWidth, upperGuardDepth));
 
         const tierMap = new Map();
         const fbSideMap = new Map();
