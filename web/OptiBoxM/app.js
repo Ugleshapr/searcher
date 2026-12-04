@@ -1514,9 +1514,9 @@ function formatOpreshLine(item, position) {
   return `${position}\t${item.name}\t${qty}\tОболочки\t${item.art}`;
 }
 
-function formatAssemblySpecItems() {
+function formatAssemblySpecItems(cabinets = lineupCabinets) {
   const lines = [];
-  lineupCabinets.forEach(cabinet => {
+  cabinets.forEach(cabinet => {
     const result = window.OptiboxBom.buildBom(cabinet, DB);
     const items = [];
     SPEC_SECTION_ORDER.forEach(section => {
@@ -1590,8 +1590,11 @@ function copyFullSpec(ev) {
   ];
   if (!allItems.length) return;
   const isOpresh = !!document.getElementById('chk-opresh')?.checked;
-  const useAssemblyBlocks = isOpresh && lineupCabinets.length > 1 && specScope === 'per-cabinet';
-  const text = useAssemblyBlocks ? formatAssemblySpecItems() : formatSpecItems(allItems);
+  const useCabinetBlocks = isOpresh && specScope !== 'merged';
+  const blockCabinets = (lineupCabinets.length > 1 && specScope === 'active')
+    ? [lineupCabinets[activeCabinetIndex]]
+    : lineupCabinets;
+  const text = useCabinetBlocks ? formatAssemblySpecItems(blockCabinets) : formatSpecItems(allItems);
   if (!text) return;
   doClipboardCopy(text, btn);
 }
