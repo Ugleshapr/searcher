@@ -1791,7 +1791,6 @@ html[data-theme="dark"],
 }
 .pro-nav__badge[hidden] { display: none; }
 body.mode-pro .pro-nav { display: flex; }
-body.mode-basic .lineup-bar { display: none; }
 body.mode-pro #basic-door-group,
 body.mode-standard #basic-door-group { display: none; }
 body.mode-pro .main-grid {
