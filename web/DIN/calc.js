@@ -467,7 +467,15 @@
       } else {
         const busbar = enc.busbar || {};
         const blanks = enc.blanks || {};
-        const barQty = roundUp(h30 / (data.rules?.busbarModulesPerBar ?? 55));
+        // Короткая шина 0,22 м (350571/350569) — максимум 12 полюсов,
+        // длинная 1 м — 55 модулей (по каталогу PIN/FORK: 54/56 подкл.
+        // устройств, в книге используется порог 55).
+        const isShortBar = busbar.article === '350571' || busbar.article === '350569' ||
+          /0[.,]22\s*м/.test(String(busbar.name || ''));
+        const perBar = isShortBar
+          ? (data.rules?.shortBusbarModuleCapacity ?? 12)
+          : (data.rules?.busbarModulesPerBar ?? 55);
+        const barQty = roundUp(h30 / perBar);
         pushItem(items, data, 'busbar', 'busbar', busbar.article, busbar.name, barQty);
         pushItem(items, data, 'blanks', 'busbar', blanks.article, blanks.name, blanks.qty);
       }

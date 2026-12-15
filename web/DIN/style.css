@@ -935,7 +935,14 @@ html[data-theme='dark'] .din-choice:checked {
 .din-tree-pill--leaf.is-selected {
   border-color: var(--color-primary);
   background: var(--color-primary-light);
+  color: var(--color-primary);
   font-weight: 600;
+}
+
+.din-tree-children--branches {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
 }
 
 .din-tree-pill .din-choice {

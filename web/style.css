@@ -4970,7 +4970,14 @@ html[data-color-scheme="dark"] .theme-icon--moon {
 .din-tree-pill--leaf.is-selected {
   border-color: var(--color-primary);
   background: var(--color-primary-light);
+  color: var(--color-primary);
   font-weight: 600;
+}
+
+.din-tree-children--branches {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
 }
 
 .din-tree-pill .din-choice {
@@ -5032,6 +5039,7 @@ html[data-color-scheme="dark"] .theme-icon--moon {
 [data-theme='dark'] .din-tree-pill--leaf.is-selected {
   background: rgba(var(--color-primary-rgb, 88, 163, 102), 0.2);
   border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .din-tree-children {
