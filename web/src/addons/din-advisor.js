@@ -24,7 +24,7 @@
       inputCurrent: 63,
       reservePct: 20,
       npMode: 'bar_with_insulators',
-      branch: 'auto',
+      branch: 'shrn_ip41',
     },
     assignments: new Map(),
     connectorChecked: false,
@@ -208,17 +208,19 @@
   }
 
   function optionsTree(node) {
-    if (node.id === 'auto') return '';
     const children = node.children || [];
     if (children.length) {
       const isOpen = state.openTreeGroups.has(node.id);
-      return `<details class="din-tree-group" data-tree-id="${esc(node.id)}"${isOpen ? ' open' : ''}>
-        <summary>${esc(node.label)}</summary>
-        <div class="din-tree-children">${children.map(optionsTree).join('')}</div>
-      </details>`;
+      return `<div class="din-tree-branch${isOpen ? ' is-open' : ''}" data-tree-id="${esc(node.id)}">
+        <button type="button" class="din-tree-pill din-tree-pill--group" data-tree-toggle="${esc(node.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+          <span>${esc(node.label)}</span>
+          <span class="din-pill-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="din-tree-children"${isOpen ? '' : ' hidden'}>${children.map(optionsTree).join('')}</div>
+      </div>`;
     }
     const checked = state.input.branch === node.id ? ' checked' : '';
-    return `<label class="din-tree-leaf">
+    return `<label class="din-tree-pill din-tree-pill--leaf${checked ? ' is-selected' : ''}">
       <input type="radio" class="din-choice" name="din-branch" value="${esc(node.id)}"${checked}>
       <span>${esc(node.label)}</span>
     </label>`;
@@ -330,10 +332,6 @@
     parts.push('<div class="din-tree-block">');
     parts.push('<div class="din-field__label">Тип корпуса</div>');
     parts.push('<div class="din-tree">');
-    parts.push(`<label class="din-tree-leaf din-tree-leaf--auto">
-      <input type="radio" class="din-choice" name="din-branch" value="auto"${state.input.branch === 'auto' ? ' checked' : ''}>
-      <span>Авто (подобрать подходящие)</span>
-    </label>`);
     for (const node of (state.data.enclosureTree || [])) parts.push(optionsTree(node));
     parts.push('</div></div>');
     parts.push('</section>');
@@ -495,7 +493,7 @@
       state.input.inputCurrent = data.defaults?.inputCurrent ?? 63;
       state.input.reservePct = data.defaults?.reservePct ?? 20;
       state.input.npMode = data.defaults?.npMode || 'bar_with_insulators';
-      state.input.branch = 'auto';
+      state.input.branch = data.defaults?.enclosureBranch || 'shrn_ip41';
       state.loaded = true;
       state.loading = null;
     })().catch(err => {
@@ -539,7 +537,7 @@
     const target = e.target;
     if (!target) return;
     if (target.name === 'din-branch' && target.type === 'radio') {
-      state.input.branch = target.value || 'auto';
+      state.input.branch = target.value || (state.data?.defaults?.enclosureBranch || 'shrn_ip41');
       refresh();
       return;
     }
@@ -573,6 +571,21 @@
   function onMountClick(e) {
     const target = e.target;
     if (!target || !target.closest) return;
+    const treeToggle = target.closest('[data-tree-toggle]');
+    if (treeToggle) {
+      const id = treeToggle.getAttribute('data-tree-toggle');
+      const branch = treeToggle.closest('.din-tree-branch');
+      const open = !state.openTreeGroups.has(id);
+      if (open) state.openTreeGroups.add(id);
+      else state.openTreeGroups.delete(id);
+      if (branch) {
+        branch.classList.toggle('is-open', open);
+        const children = branch.querySelector(':scope > .din-tree-children');
+        if (children) children.hidden = !open;
+      }
+      treeToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      return;
+    }
     if (target.closest('#dinCopyBtn')) {
       const items = state.ctx && state.ctx.generated ? state.ctx.generated : [];
       if (items.length && window.CopyMode && typeof window.CopyMode.copyWithShield === 'function') {
@@ -606,6 +619,7 @@
       state.connectorChecked = false;
       state.connectorQty = 1;
       state.openTreeGroups.clear();
+      state.input.branch = state.data?.defaults?.enclosureBranch || 'shrn_ip41';
       state.ctx = null;
       syncButton();
       render();
@@ -618,6 +632,7 @@
       state.connectorChecked = false;
       state.connectorQty = 1;
       state.openTreeGroups.clear();
+      state.input.branch = state.data?.defaults?.enclosureBranch || 'shrn_ip41';
       if (state.loaded) refresh({ renderUi: state.open });
       else if (state.open) render();
       return;
@@ -641,14 +656,6 @@
     toggleBtn.addEventListener('click', onToggleClick);
     mount.addEventListener('change', onMountChange);
     mount.addEventListener('click', onMountClick);
-    mount.addEventListener('toggle', (e) => {
-      const t = e.target;
-      if (!t || !t.classList || !t.classList.contains('din-tree-group')) return;
-      const id = t.getAttribute('data-tree-id');
-      if (!id) return;
-      if (t.open) state.openTreeGroups.add(id);
-      else state.openTreeGroups.delete(id);
-    }, true);
     document.addEventListener('copy:changed', onCopyChanged);
   }
 

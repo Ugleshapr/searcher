@@ -34,7 +34,7 @@ test('golden: эталонный пример из книги', () => {
   ]);
 });
 
-test('авто-режим выбирает тот же минимальный корпус, что и явная ветка', () => {
+test('ветка по умолчанию выбирает тот же минимальный корпус, что и явная ветка', () => {
   const auto = calculate(golden.input, db);
   const explicit = calculate({ ...golden.input, enclosureBranch: 'shrn_ip41' }, db);
   assert.equal(auto.enclosure.article, golden.expected.enclosure.article);
@@ -126,6 +126,7 @@ test('multi-PRO: 2 корпуса по 60, коннектор опционале
 test('multi-PRO: до 4 корпусов, при 5 — оболочка не предлагается', () => {
   const four = calculate({
     apparatus: { outgoing_1p: 190 }, // 190 * 1.2 = 228 -> 4 корпуса
+    enclosureBranch: 'optibox_pro_wall_transparent',
   }, db);
   assert.deepEqual(four.errors, []);
   assert.equal(four.enclosure, null);
@@ -134,6 +135,7 @@ test('multi-PRO: до 4 корпусов, при 5 — оболочка не п�
 
   const five = calculate({
     apparatus: { outgoing_1p: 250 }, // 300 -> 5 корпусов > 4
+    enclosureBranch: 'optibox_pro_wall_transparent',
   }, db);
   assert.deepEqual(five.errors, []);
   assert.equal(five.enclosure, null);
@@ -171,4 +173,16 @@ test('ошибки входных данных', () => {
 
   const badBranch = calculate({ apparatus: { outgoing_1p: 1 }, enclosureBranch: 'nope' }, db);
   assert.ok(badBranch.errors.some(e => e.code === 'bad_branch'));
+});
+
+
+test('moduleOverrides: фактические модули конкретных артикулов', () => {
+  const result = calculate({
+    apparatus: { outgoing_2p: 2 },
+    moduleOverrides: { outgoing_2p: 6 }, // 2 × 3-модульных автомата
+    enclosureBranch: 'shrn_ip41',
+  }, db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.totals.modules, 6);
+  assert.equal(result.totals.requiredModules, 8);
 });

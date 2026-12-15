@@ -125,7 +125,6 @@
         sku,
         name,
         qty: 1,
-        comment: '',
         source: 'manual',
         status: '',
       });
@@ -261,13 +260,9 @@
       const title = escapeHtml(item.name);
       const art = escapeHtml(item.sku);
       const qty = Math.max(1, parseInt(item.qty, 10) || 1);
-      const comment = escapeAttr(item.comment || '');
       const keyAttr = escapeAttr(key);
       const badge = statusBadge(item);
       const isGenerated = item.source === 'shield';
-      const commentView = item.comment && String(item.comment).trim()
-        ? `<div class="copy-row__comment-view">${escapeHtml(item.comment)}</div>`
-        : '';
 
       rows.push(`
         <div class="copy-row${isGenerated ? ' copy-row--generated' : ''}" data-key="${keyAttr}" role="listitem">
@@ -277,7 +272,6 @@
               <span class="copy-row__art">${art}</span>
               ${badge}
             </div>
-            ${commentView}
           </div>
           <div class="copy-row__controls">
             <div class="copy-stepper" aria-label="Количество">
@@ -285,7 +279,6 @@
               <input type="number" class="copy-qty-input" data-key="${keyAttr}" min="1" max="999" step="1" value="${qty}" aria-label="Количество">
               <button type="button" class="copy-qty-btn" data-action="plus" data-key="${keyAttr}" aria-label="Увеличить количество">+</button>
             </div>
-            <input type="text" class="copy-comment-input" data-key="${keyAttr}" maxlength="240" placeholder="Комментарий" value="${comment}" aria-label="Комментарий">
             <button type="button" class="copy-remove" data-action="remove" data-key="${keyAttr}" title="Убрать из выбора">×</button>
           </div>
         </div>
@@ -346,13 +339,6 @@
     emit('qty');
   }
 
-  function setComment(key, value) {
-    const item = selected.get(key);
-    if (!item) return;
-    item.comment = String(value || '');
-    // Комментарий не влияет на расчёт/вывод — перерисовывать список не нужно.
-  }
-
   function setStatus(key, status) {
     const item = selected.get(key);
     if (!item) return;
@@ -392,7 +378,6 @@
         sku: item.sku,
         name: item.name,
         qty: Math.max(1, parseInt(item.qty, 10) || 1),
-        comment: item.comment || '',
         source: item.source || 'manual',
         status: item.status || '',
       });
@@ -465,7 +450,7 @@
       if (!sku || !name) continue;
       const key = keyOf(sku, name);
       if (!selected.has(key)) {
-        selected.set(key, { sku, name, qty: 1, comment: '', source: 'manual', status: '' });
+        selected.set(key, { sku, name, qty: 1, source: 'manual', status: '' });
       }
       markCell(cell);
     }
@@ -522,14 +507,6 @@
         const target = e.target;
         if (target.classList.contains('copy-qty-input')) {
           setQty(target.getAttribute('data-key'), target.value);
-        } else if (target.classList.contains('copy-comment-input')) {
-          setComment(target.getAttribute('data-key'), target.value);
-        }
-      });
-      els.list.addEventListener('input', (e) => {
-        const target = e.target;
-        if (target.classList.contains('copy-comment-input')) {
-          setComment(target.getAttribute('data-key'), target.value);
         }
       });
     }
@@ -569,7 +546,6 @@
     getItems,
     updateItem,
     setQty,
-    setComment,
     setStatus,
     setStatuses,
     removeByKey,

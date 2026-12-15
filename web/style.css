@@ -4888,3 +4888,152 @@ html[data-color-scheme="dark"] .theme-icon--moon {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
+
+/* --- Пиллы дерева корпусов и квадратные чекбоксы-«настройки» --- */
+.din-choice[type='radio'] {
+  border-radius: 4px;
+}
+
+.din-choice[type='radio']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(45deg);
+}
+
+.copy-panel--inline .din-tree {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.din-tree-branch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.din-tree-children {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 1px dashed var(--color-border);
+}
+
+.din-tree-children[hidden] {
+  display: none !important;
+}
+
+.din-tree-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.din-tree-pill--group {
+  font-weight: 600;
+  background: var(--color-secondary);
+}
+
+.din-tree-pill--group:hover {
+  border-color: var(--color-primary);
+}
+
+.din-tree-pill--leaf:hover {
+  background: var(--color-secondary);
+}
+
+.din-tree-pill--leaf.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  font-weight: 600;
+}
+
+.din-tree-pill .din-choice {
+  width: 15px;
+  height: 15px;
+}
+
+.din-pill-caret {
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.7;
+  transition: transform 0.15s ease;
+}
+
+.din-tree-branch.is-open > .din-tree-pill--group .din-pill-caret {
+  transform: rotate(180deg);
+}
+
+/* Выпадашки-пилюли */
+.copy-panel--inline .din-category-select,
+.copy-panel--inline .din-field select,
+.copy-panel--inline .din-connector select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 34px;
+  padding: 0 34px 0 14px;
+  border-radius: 999px;
+  background-color: var(--color-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' fill='none' stroke='%239ca3af' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.copy-panel--inline .din-field input {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+}
+
+[data-theme='dark'] .copy-panel--inline .din-category-select,
+[data-theme='dark'] .copy-panel--inline .din-field select,
+[data-theme='dark'] .copy-panel--inline .din-connector select {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme='dark'] .din-tree-pill {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--color-border);
+}
+
+[data-theme='dark'] .din-tree-pill--group {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme='dark'] .din-tree-pill--leaf.is-selected {
+  background: rgba(var(--color-primary-rgb, 88, 163, 102), 0.2);
+  border-color: var(--color-primary);
+}
+
+.din-tree-children {
+  flex-direction: row;
+}

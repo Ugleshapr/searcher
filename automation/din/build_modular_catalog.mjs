@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Предсобирает справочник модульного DIN-оборудования:
+// Предсобирает справочники модульного DIN-оборудования:
 //   web/base.bin.br + web/src/addons/products_spec_values.json.gz
-//   -> web/DIN/modular_catalog.json
+//   -> web/DIN/modular_catalog.json      (лёгкая классификация для COPY)
+//   -> web/DIN/modular_products.json.gz  (товары + параметры для /DIN/)
+//   -> web/DIN/products_index.json.gz    (поиск по всем товарам для /DIN/)
 //
 // Использование:
 //   node automation/din/build_modular_catalog.mjs --check
@@ -18,6 +20,8 @@ const basePath = path.join(root, 'web/base.bin.br');
 const specsPath = path.join(root, 'web/src/addons/products_spec.json');
 const valuesGzPath = path.join(root, 'web/src/addons/products_spec_values.json.gz');
 const outputPath = path.join(root, 'web/DIN/modular_catalog.json');
+const productsPath = path.join(root, 'web/DIN/modular_products.json.gz');
+const indexGzPath = path.join(root, 'web/DIN/products_index.json.gz');
 
 const mode = process.argv.includes('--write') ? 'write' : process.argv.includes('--check') ? 'check' : null;
 if (!mode) {
@@ -40,6 +44,15 @@ function idsFor(title) {
   return new Set(ids);
 }
 
+function idsLike(needle) {
+  const result = new Set();
+  const lower = needle.toLowerCase();
+  for (const [title, ids] of titleToIds) {
+    if (title.toLowerCase().includes(lower)) ids.forEach(id => result.add(id));
+  }
+  return result;
+}
+
 const ID = {
   type: idsFor('Тип оборудования'),
   etim: idsFor('Категория ETIM'),
@@ -51,6 +64,13 @@ const ID = {
   widthMm: idsFor('Габариты изделия: Ширина (мм)'),
   heightMm: idsFor('Габариты изделия: Высота (мм)'),
   depthMm: idsFor('Габариты изделия: Глубина (мм)'),
+  nominal: idsFor('Номинальный ток In (А)'),
+  characteristic: idsFor('Характеристика диапазона отключения'),
+  icu: idsFor('Предельная коммутационная способность переменного тока Icu (кА)'),
+  en60898: idsFor('Отключающая способность по EN 60898 (кА)'),
+  inc: idsFor('Номинальный условный ток короткого замыкания Inc, А'),
+  leakage: idsFor('Номинальный отключающий дифференциальный ток (мА)'),
+  contacts: idsLike('Количество нормально замкнутых'),
 };
 
 function pick(specs, ids) {
@@ -116,6 +136,12 @@ function categoryFor(kind, poles) {
     if (poles === 4) return { category: 'rcd_4p', roleDefault: 'outgoing' };
     if (poles === 2) return { category: 'rcbo_rcd_2p', roleDefault: 'outgoing' };
   }
+  if (kind === 'afdd') {
+    return {
+      category: poles === 2 ? 'afdd_2p' : 'afdd_attachment',
+      roleDefault: 'outgoing',
+    };
+  }
   return null;
 }
 
@@ -131,7 +157,9 @@ if (!valuesRaw || typeof valuesRaw !== 'object' || Array.isArray(valuesRaw)) {
 }
 
 const articles = {};
+const products = {};
 const byKind = {};
+const productsByKind = {};
 
 for (const article of Object.keys(valuesRaw).sort()) {
   const item = byArticle.get(article);
@@ -180,6 +208,44 @@ for (const article of Object.keys(valuesRaw).sort()) {
 
   articles[article] = entry;
   byKind[kind] = (byKind[kind] || 0) + 1;
+
+  // Расширенная карточка для /DIN/ (поиск и подбор по параметрам).
+  const product = {
+    name: String(item.name || '').trim(),
+    kind,
+    subtype: type || '',
+    poles,
+    modules,
+    widthMm,
+    heightMm,
+    depthMm,
+  };
+  if (category) Object.assign(product, category);
+
+  const nominalA = toNumber(pick(specs, ID.nominal));
+  if (nominalA != null) product.nominalA = nominalA;
+
+  const characteristic = pick(specs, ID.characteristic);
+  if (characteristic) product.characteristic = characteristic;
+
+  let breakingCapacityKa = toNumber(pick(specs, ID.icu));
+  if (breakingCapacityKa == null) breakingCapacityKa = toNumber(pick(specs, ID.en60898));
+  if (breakingCapacityKa != null) product.breakingCapacityKa = breakingCapacityKa;
+
+  let shortCircuitWithstandA = toNumber(pick(specs, ID.inc));
+  if (shortCircuitWithstandA == null && breakingCapacityKa != null) {
+    shortCircuitWithstandA = Math.round(breakingCapacityKa * 1000);
+  }
+  if (shortCircuitWithstandA != null) product.shortCircuitWithstandA = shortCircuitWithstandA;
+
+  const leakageMa = toNumber(pick(specs, ID.leakage));
+  if (leakageMa != null) product.leakageMa = leakageMa;
+
+  const contacts = pick(specs, ID.contacts);
+  if (contacts) product.contacts = contacts;
+
+  products[article] = product;
+  productsByKind[kind] = (productsByKind[kind] || 0) + 1;
 }
 
 const payload = {
@@ -195,19 +261,62 @@ const payload = {
   articles,
 };
 
+const productsPayload = {
+  schemaVersion: 1,
+  source: {
+    base: 'web/base.bin.br',
+    specs: 'web/src/addons/products_spec_values.json.gz',
+  },
+  meta: {
+    articleCount: Object.keys(products).length,
+    byKind: Object.fromEntries(Object.entries(productsByKind).sort(([a], [b]) => a.localeCompare(b))),
+  },
+  articles: products,
+};
+
+const indexPayload = {
+  schemaVersion: 1,
+  source: 'web/base.bin.br',
+  items: items
+    .map(item => [String(item.article || '').trim(), String(item.name || '').trim()])
+    .filter(([article, name]) => article && name)
+    .sort((a, b) => a[0].localeCompare(b[0])),
+};
+const indexJson = JSON.stringify(indexPayload);
+
+function readCurrentJson(p) {
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; }
+}
+
 if (mode === 'check') {
-  let current = null;
-  try {
-    current = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
-  } catch (e) {}
-  if (JSON.stringify(current) !== JSON.stringify(payload)) {
+  if (JSON.stringify(readCurrentJson(outputPath)) !== JSON.stringify(payload)) {
     console.error('web/DIN/modular_catalog.json не совпадает с base/specs. Запустите --write.');
     process.exit(1);
   }
-  console.log(`DIN modular catalog check: OK (${payload.meta.articleCount} артикулов)`);
+  let currentProducts = null;
+  try {
+    currentProducts = JSON.parse(zlib.gunzipSync(fs.readFileSync(productsPath)).toString('utf8'));
+  } catch (e) {}
+  if (JSON.stringify(currentProducts) !== JSON.stringify(productsPayload)) {
+    console.error('web/DIN/modular_products.json.gz не совпадает с base/specs. Запустите --write.');
+    process.exit(1);
+  }
+  let currentIndex = null;
+  try {
+    currentIndex = JSON.parse(zlib.gunzipSync(fs.readFileSync(indexGzPath)).toString('utf8'));
+  } catch (e) {}
+  if (JSON.stringify(currentIndex) !== indexJson) {
+    console.error('web/DIN/products_index.json.gz не совпадает с base.bin.br. Запустите --write.');
+    process.exit(1);
+  }
+  console.log(`DIN modular catalog check: OK (${payload.meta.articleCount} артикулов, ${indexPayload.items.length} в поиске)`);
   process.exit(0);
 }
 
 fs.writeFileSync(outputPath, JSON.stringify(payload, null, 2) + '\n', 'utf8');
+fs.writeFileSync(productsPath, zlib.gzipSync(Buffer.from(JSON.stringify(productsPayload)), { level: 9 }));
+fs.writeFileSync(indexGzPath, zlib.gzipSync(Buffer.from(indexJson), { level: 9 }));
 console.log(`DIN modular catalog: записано ${payload.meta.articleCount} артикулов`);
+console.log(`DIN modular products: записано ${productsPayload.meta.articleCount} артикулов`);
+console.log(`DIN products index: записано ${indexPayload.items.length} позиций (${fs.statSync(indexGzPath).size} байт)`);
 console.log('по типам:', payload.meta.byKind);
