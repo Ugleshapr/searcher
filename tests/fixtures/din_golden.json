@@ -1,0 +1,39 @@
+{
+  "description": "Эталонный кейс из книги Подбор DIN.xlsx (Лист1, состояние по умолчанию)",
+  "source": "automation/din/source/podbor-din.xlsx",
+  "input": {
+    "inputCurrent": 63,
+    "reservePct": 20,
+    "npMode": "bar_with_insulators",
+    "enclosureForm": "Щит металлический навесной IP41",
+    "line": "ЩРн/в",
+    "apparatus": {
+      "input_3p": 1,
+      "outgoing_3p": 5,
+      "outgoing_1p": 3
+    }
+  },
+  "expected": {
+    "modules": 21,
+    "requiredModules": 26,
+    "widthMmWithReserve": 468,
+    "widthMmWithoutReserve": 378,
+    "enclosure": {
+      "article": "367453",
+      "name": "ЩРн-СТД-30-465х350х115-IP41-УХЛ3",
+      "capacity": 30,
+      "freeModules": 4
+    },
+    "items": [
+      { "role": "busbar", "article": "143234", "qty": 1 },
+      { "role": "blanks", "article": "309048", "qty": 4 },
+      { "role": "n_busbar", "article": "277882", "qty": 1 },
+      { "role": "pe_busbar", "article": "277881", "qty": 1 }
+    ],
+    "indicators": {
+      "crossModule": true,
+      "insulatedBusbar": true,
+      "standaloneBusbar": true
+    }
+  }
+}
