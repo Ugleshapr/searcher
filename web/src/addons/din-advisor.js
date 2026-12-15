@@ -208,15 +208,17 @@
   }
 
   function optionsTree(node) {
+    if (!node || node.id === 'auto') return '';
     const children = node.children || [];
     if (children.length) {
       const isOpen = state.openTreeGroups.has(node.id);
+      const hasNested = children.some(c => Array.isArray(c.children) && c.children.length);
       return `<div class="din-tree-branch${isOpen ? ' is-open' : ''}" data-tree-id="${esc(node.id)}">
         <button type="button" class="din-tree-pill din-tree-pill--group" data-tree-toggle="${esc(node.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
           <span>${esc(node.label)}</span>
           <span class="din-pill-caret" aria-hidden="true">▾</span>
         </button>
-        <div class="din-tree-children"${isOpen ? '' : ' hidden'}>${children.map(optionsTree).join('')}</div>
+        <div class="din-tree-children${hasNested ? ' din-tree-children--branches' : ''}"${isOpen ? '' : ' hidden'}>${children.map(optionsTree).join('')}</div>
       </div>`;
     }
     const checked = state.input.branch === node.id ? ' checked' : '';
@@ -332,7 +334,7 @@
     parts.push('<div class="din-tree-block">');
     parts.push('<div class="din-field__label">Тип корпуса</div>');
     parts.push('<div class="din-tree">');
-    for (const node of (state.data.enclosureTree || [])) parts.push(optionsTree(node));
+    for (const node of (state.data.enclosureTree || [])) { if (node.id !== 'auto') parts.push(optionsTree(node)); }
     parts.push('</div></div>');
     parts.push('</section>');
 
@@ -479,8 +481,8 @@
     if (state.loaded) return;
     if (state.loading) return state.loading;
     state.loadError = '';
-    const v = appVersion();
-    const q = v ? `?v=${encodeURIComponent(v)}` : '';
+    // Отдельная версия ассетов DIN, чтобы не зависеть от кеша app-version.
+    const q = '?v=4';
     state.loading = (async () => {
       const [data, modular, prices] = await Promise.all([
         fetchJson(`DIN/data.json${q}`),

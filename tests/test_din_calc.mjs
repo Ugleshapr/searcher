@@ -186,3 +186,17 @@ test('moduleOverrides: фактические модули конкретных 
   assert.equal(result.totals.modules, 6);
   assert.equal(result.totals.requiredModules, 8);
 });
+
+
+test('короткая шина 0,22 м: количество по 12 полюсов, а не по 55', () => {
+  const result = calculate({
+    apparatus: { outgoing_1p: 40 },
+    enclosureBranch: 'optibox_pro_wall_transparent',
+  }, db);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.enclosure.article, '379808'); // OptiBox PRO 48
+  const busbar = itemByRole(result, 'busbar');
+  assert.equal(busbar.article, '350571');
+  assert.equal(busbar.qty, 4); // ceil(40 / 12)
+  assert.equal(itemByRole(result, 'blanks').qty, 8);
+});

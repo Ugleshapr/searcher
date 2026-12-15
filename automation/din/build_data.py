@@ -605,6 +605,7 @@ def build_payload(sheets: dict[str, dict[int, dict[int, str]]]) -> dict:
         "standaloneBusbars": standalone_busbars,
         "rules": {
             "smallBusbarThresholdModules": 13,
+            "shortBusbarModuleCapacity": 12,
             "busbarModulesPerBar": 55,
             "twoPoleRowThresholdModules": 28,
             "railLengthMm": {

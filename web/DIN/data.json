@@ -2090,6 +2090,7 @@
   ],
   "rules": {
     "smallBusbarThresholdModules": 13,
+    "shortBusbarModuleCapacity": 12,
     "busbarModulesPerBar": 55,
     "twoPoleRowThresholdModules": 28,
     "railLengthMm": {

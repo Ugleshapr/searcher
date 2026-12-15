@@ -261,15 +261,17 @@
   }
 
   function treeNode(node) {
+    if (!node || node.id === 'auto') return '';
     const children = node.children || [];
     if (children.length) {
       const isOpen = state.openTreeGroups.has(node.id);
+      const hasNested = children.some(c => Array.isArray(c.children) && c.children.length);
       return `<div class="din-tree-branch${isOpen ? ' is-open' : ''}" data-tree-id="${esc(node.id)}">
         <button type="button" class="din-tree-pill din-tree-pill--group" data-tree-toggle="${esc(node.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
           <span>${esc(node.label)}</span>
           <span class="din-pill-caret" aria-hidden="true">▾</span>
         </button>
-        <div class="din-tree-children"${isOpen ? '' : ' hidden'}>${children.map(treeNode).join('')}</div>
+        <div class="din-tree-children${hasNested ? ' din-tree-children--branches' : ''}"${isOpen ? '' : ' hidden'}>${children.map(treeNode).join('')}</div>
       </div>`;
     }
     const checked = state.branch === node.id ? ' checked' : '';
@@ -1089,8 +1091,8 @@
     }
     try {
       const [data, prices, productsPayload] = await Promise.all([
-        fetchJson('data.json?v=2'),
-        fetchJson('prices.json?v=2'),
+        fetchJson('data.json?v=3'),
+        fetchJson('prices.json?v=3'),
         fetchGzipJson('modular_products.json.gz?v=1'),
       ]);
       state.data = data;
