@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import zlib from 'node:zlib';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const db = require('../web/DIN/data.json');
@@ -95,8 +99,10 @@ test('data.json: правила multi-PRO и коннектор', () => {
   assert.equal(rules.optiboxProConnectorMaxQty, 3);
   assert.ok(db.catalog['379844']);
   assert.ok(prices['379844']?.name?.includes('Коннектор OptiBox Pro'));
-  assert.equal(db.enclosureTree.find(n => n.id === 'auto')?.label, 'Авто');
+  assert.ok(!db.enclosureTree.some(n => n.id === 'auto'), 'режим Авто должен быть удалён');
   assert.ok(db.enclosureTree.some(n => n.id === 'optibox_pro'));
+  assert.equal(db.defaults.enclosureBranch, 'shrn_ip41');
+  assert.ok(db.enclosureFamilies[db.defaults.enclosureBranch]);
 });
 
 test('data.json: справочники шин и кросс-модулей', () => {
@@ -178,4 +184,41 @@ test('golden fixture: эталонный пример согласован с da
   assert.equal(Math.ceil(modules * (1 + input.reservePct / 100)), golden.expected.requiredModules);
   assert.equal(golden.expected.requiredModules * 18, golden.expected.widthMmWithReserve);
   assert.equal(golden.expected.modules * 18, golden.expected.widthMmWithoutReserve);
+});
+
+
+test('modular_products.json.gz + products_index.json.gz: параметры и поиск', () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const products = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(here, '../web/DIN/modular_products.json.gz'))).toString('utf8'));
+  const index = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(here, '../web/DIN/products_index.json.gz'))).toString('utf8'));
+  assert.equal(products.meta.articleCount, Object.keys(products.articles).length);
+  assert.ok(index.items.length > 30000);
+
+  const breaker = products.articles['318180'];
+  assert.equal(breaker.kind, 'breaker');
+  assert.equal(breaker.nominalA, 10);
+  assert.equal(breaker.characteristic, 'B');
+  assert.equal(breaker.breakingCapacityKa, 4.5);
+  assert.equal(breaker.category, 'outgoing_1p');
+
+  const rcd = products.articles['221900'];
+  assert.equal(rcd.kind, 'rcd');
+  assert.equal(rcd.shortCircuitWithstandA, 4500);
+  assert.equal(rcd.leakageMa, 10);
+
+  const rcbo = products.articles['328097'];
+  assert.equal(rcbo.kind, 'rcbo');
+  assert.equal(rcbo.leakageMa, 30);
+  assert.equal(rcbo.characteristic, 'C');
+
+  const contactor = products.articles['321123'];
+  assert.equal(contactor.subtype, 'Контактор модульный');
+  assert.equal(contactor.contacts, '2 НО, 0 НЗ');
+  assert.equal(contactor.nominalA, 20);
+
+  const afdd = products.articles['339082'];
+  assert.equal(afdd.kind, 'afdd');
+  assert.equal(afdd.nominalA, 6);
+  assert.equal(afdd.characteristic, 'C');
+  assert.equal(afdd.category, 'afdd_2p');
 });

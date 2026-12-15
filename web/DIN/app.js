@@ -1,4 +1,4 @@
-// Отдельная страница /DIN/ — опросник по категориям + тот же calc.js.
+// Отдельная страница /DIN/: подбор по параметрам, быстрый расчёт по категориям и поиск.
 (function () {
   const GROUP_ORDER = ['input', 'outgoing', 'protection', 'vm125', 'mk100', 'other'];
   const GROUP_LABELS = {
@@ -10,14 +10,114 @@
     other: 'Прочее',
   };
 
+  const KIND_LABELS = {
+    breaker: 'Автоматический выключатель',
+    rcd: 'УЗО (ВДТ)',
+    rcbo: 'АВДТ',
+    afdd: 'УЗДП',
+    contactor: 'Контактор',
+    load_switch: 'Выключатель нагрузки',
+    relay: 'Реле',
+    spd: 'ОПН',
+    socket: 'Розетка',
+    signal_lamp: 'Лампа сигнальная',
+    starter: 'Пускатель',
+    motor_drive: 'Привод моторный',
+    aux_contacts: 'Вспомогательные контакты',
+    button: 'Кнопка управления',
+    current_limiter: 'Ограничитель тока',
+  };
+
+  const PARAM_MODES = [
+    {
+      id: 'breaker',
+      label: 'Автоматы',
+      kinds: ['breaker'],
+      filters: [
+        { key: 'nominalA', label: 'Номинал, А' },
+        { key: 'poles', label: 'Полюса' },
+        { key: 'characteristic', label: 'Характеристика' },
+        { key: 'breakingCapacityKa', label: 'ПКС, кА' },
+      ],
+    },
+    {
+      id: 'rcd',
+      label: 'УЗО',
+      kinds: ['rcd'],
+      filters: [
+        { key: 'nominalA', label: 'Номинал, А' },
+        { key: 'poles', label: 'Полюса' },
+        { key: 'shortCircuitWithstandA', label: 'Ток стойкости к КЗ, А' },
+        { key: 'leakageMa', label: 'Ток утечки, мА' },
+      ],
+    },
+    {
+      id: 'rcbo',
+      label: 'АВДТ',
+      kinds: ['rcbo'],
+      filters: [
+        { key: 'nominalA', label: 'Номинал, А' },
+        { key: 'poles', label: 'Полюса' },
+        { key: 'breakingCapacityKa', label: 'ПКС, кА' },
+        { key: 'characteristic', label: 'Характеристика' },
+        { key: 'leakageMa', label: 'Ток утечки, мА' },
+      ],
+    },
+    {
+      id: 'afdd',
+      label: 'УЗДП',
+      kinds: ['afdd'],
+      filters: [
+        { key: 'nominalA', label: 'Номинал, А' },
+        { key: 'characteristic', label: 'Характеристика' },
+      ],
+    },
+    {
+      id: 'contactor',
+      label: 'Контакторы',
+      kinds: ['contactor'],
+      subtype: 'Контактор модульный',
+      filters: [
+        { key: 'contacts', label: 'Комбинация контактов' },
+        { key: 'nominalA', label: 'Номинал, А' },
+      ],
+    },
+    {
+      id: 'load_switch',
+      label: 'Выключатели нагрузки',
+      kinds: ['load_switch'],
+      filters: [
+        { key: 'nominalA', label: 'Номинал, А' },
+        { key: 'poles', label: 'Полюса' },
+      ],
+    },
+  ];
+
+  const MODE_HINTS = {
+    params: 'Выберите тип аппарата и параметры — покажем подходящие артикулы. Нажмите «+», чтобы добавить позицию в расчёт.',
+    quick: 'Отметьте количество аппаратов по категориям — как в исходной книге. Оболочка подбирается по суммарным модулям и слотам N/PE.',
+    search: 'Поиск по всем товарам прайса. Модульные аппараты попадут в расчёт, немодульные — в блок «Отдельно».',
+  };
+
   const state = {
     data: null,
     prices: {},
+    products: {},
+    productsLoaded: false,
+    searchIndex: null,
+    searchLoading: false,
+    searchError: '',
     counts: new Map(),
+    selected: new Map(),
+    mode: 'params',
+    kindMode: 'breaker',
+    filters: {},
+    searchQuery: '',
     inputCurrent: 63,
     reservePct: 20,
     npMode: 'bar_with_insulators',
-    branch: 'auto',
+    branch: 'shrn_ip41',
+    openTreeGroups: new Set(),
     connectorChecked: false,
     connectorQty: 1,
     lastItems: [],
@@ -37,7 +137,49 @@
   function canonicalName(article, fallback) {
     const row = state.prices && state.prices[article];
     if (row && row.name) return row.name;
+    const product = state.products && state.products[article];
+    if (product && product.name) return product.name;
     return (state.data && state.data.catalog && state.data.catalog[article]) || fallback || String(article || '');
+  }
+
+  function apparatusById() {
+    const map = new Map();
+    for (const a of (state.data && state.data.apparatus) || []) map.set(a.id, a);
+    return map;
+  }
+
+  function defaultCategory(product, appById) {
+    if (!product) return '';
+    let cat = product.category || '';
+    if (!cat && product.kind) cat = 'din_module_no_n_pe';
+    return appById.has(cat) ? cat : '';
+  }
+
+  function getFilters(kindId) {
+    if (!state.filters[kindId]) state.filters[kindId] = {};
+    return state.filters[kindId];
+  }
+
+  function paramMode(id) {
+    return PARAM_MODES.find(m => m.id === id) || PARAM_MODES[0];
+  }
+
+  function productKindLabel(kind) {
+    return KIND_LABELS[kind] || kind || '';
+  }
+
+  function productMeta(product) {
+    if (!product) return '';
+    const bits = [];
+    if (product.kind) bits.push(productKindLabel(product.kind));
+    if (product.poles != null) bits.push(`${product.poles}P`);
+    if (product.modules != null) bits.push(`${product.modules} мод.`);
+    if (product.nominalA != null) bits.push(`${product.nominalA} А`);
+    if (product.characteristic) bits.push(product.characteristic);
+    if (product.breakingCapacityKa != null) bits.push(`ПКС ${product.breakingCapacityKa} кА`);
+    if (product.leakageMa != null) bits.push(`${product.leakageMa} мА`);
+    if (product.contacts) bits.push(product.contacts);
+    return bits.join(' · ');
   }
 
   function showToast(text) {
@@ -48,6 +190,7 @@
     showToast._timer = setTimeout(() => els.toast.classList.remove('is-visible'), 1800);
   }
 
+  // ---------- Быстрый расчёт по категориям ----------
   function renderQuestionnaire() {
     const byGroup = new Map();
     for (const app of state.data.apparatus || []) {
@@ -79,6 +222,19 @@
     }).join('');
   }
 
+  function setCount(id, value) {
+    const n = Math.max(0, Math.min(999, parseInt(value, 10) || 0));
+    if (n === 0) state.counts.delete(id); else state.counts.set(id, n);
+    const row = els.questionnaire.querySelector(`[data-row-id="${CSS.escape(id)}"]`);
+    if (row) {
+      row.classList.toggle('is-active', n > 0);
+      const input = row.querySelector('[data-qty-id]');
+      if (input && String(input.value) !== String(n)) input.value = n;
+    }
+    if (state.mode === 'quick') renderResult();
+  }
+
+  // ---------- Параметры корпуса и дерево ----------
   function renderParams() {
     const currents = state.data.inputCurrents || [63, 100, 125];
     let curOpts = '';
@@ -105,16 +261,19 @@
   }
 
   function treeNode(node) {
-    if (node.id === 'auto') return '';
     const children = node.children || [];
     if (children.length) {
-      return `<details class="din-tree-group">
-        <summary>${esc(node.label)}</summary>
-        <div class="din-tree-children">${children.map(treeNode).join('')}</div>
-      </details>`;
+      const isOpen = state.openTreeGroups.has(node.id);
+      return `<div class="din-tree-branch${isOpen ? ' is-open' : ''}" data-tree-id="${esc(node.id)}">
+        <button type="button" class="din-tree-pill din-tree-pill--group" data-tree-toggle="${esc(node.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+          <span>${esc(node.label)}</span>
+          <span class="din-pill-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="din-tree-children"${isOpen ? '' : ' hidden'}>${children.map(treeNode).join('')}</div>
+      </div>`;
     }
     const checked = state.branch === node.id ? ' checked' : '';
-    return `<label class="din-tree-leaf">
+    return `<label class="din-tree-pill din-tree-pill--leaf${checked ? ' is-selected' : ''}">
       <input type="radio" class="din-choice" name="din-branch" value="${esc(node.id)}"${checked}>
       <span>${esc(node.label)}</span>
     </label>`;
@@ -122,27 +281,353 @@
 
   function renderTree() {
     const nodes = (state.data.enclosureTree || []).filter(n => n.id !== 'auto');
-    els.tree.innerHTML = `
-      <label class="din-tree-leaf din-tree-leaf--auto">
-        <input type="radio" class="din-choice" name="din-branch" value="auto"${state.branch === 'auto' ? ' checked' : ''}>
-        <span>Авто (подобрать подходящие)</span>
-      </label>
-      ${nodes.map(treeNode).join('')}`;
+    els.tree.innerHTML = nodes.map(treeNode).join('');
   }
 
-  function setCount(id, value) {
-    const n = Math.max(0, Math.min(999, parseInt(value, 10) || 0));
-    if (n === 0) state.counts.delete(id); else state.counts.set(id, n);
-    const row = els.questionnaire.querySelector(`[data-row-id="${CSS.escape(id)}"]`);
-    if (row) {
-      row.classList.toggle('is-active', n > 0);
-      const input = row.querySelector('[data-qty-id]');
-      if (input && String(input.value) !== String(n)) input.value = n;
+  // ---------- Подбор по параметрам ----------
+  function renderKindTabs() {
+    els.kindTabs.innerHTML = PARAM_MODES.map(m => `
+      <button type="button" class="din-tab din-tab--kind${state.kindMode === m.id ? ' is-active' : ''}" data-kind-mode="${esc(m.id)}">${esc(m.label)}</button>
+    `).join('');
+  }
+
+  function modeProducts(mode) {
+    return Object.entries(state.products || {}).filter(([, p]) => {
+      if (!mode.kinds.includes(p.kind)) return false;
+      if (mode.subtype && p.subtype !== mode.subtype) return false;
+      return true;
+    });
+  }
+
+  function distinctValues(mode, key) {
+    const values = new Map();
+    for (const [, p] of modeProducts(mode)) {
+      const v = p[key];
+      if (v == null || v === '') continue;
+      if (!values.has(String(v))) values.set(String(v), v);
     }
+    const vals = Array.from(values.values());
+    const allNumeric = vals.every(v => typeof v === 'number');
+    vals.sort((a, b) => {
+      if (allNumeric) return a - b;
+      if (typeof a === 'number' && typeof b === 'number') return a - b;
+      return String(a).localeCompare(String(b), 'ru', { numeric: true });
+    });
+    return vals;
+  }
+
+  function renderFilters() {
+    const mode = paramMode(state.kindMode);
+    const filters = getFilters(mode.id);
+    els.filters.innerHTML = mode.filters.map(f => {
+      const opts = distinctValues(mode, f.key);
+      const selected = filters[f.key] == null ? '' : String(filters[f.key]);
+      let html = `<option value="">Любой</option>`;
+      for (const v of opts) {
+        const val = String(v);
+        const label = typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+        html += `<option value="${esc(val)}"${selected === val ? ' selected' : ''}>${esc(label)}</option>`;
+      }
+      return `<label class="din-field din-filter-field">
+        <span>${esc(f.label)}</span>
+        <select data-param-filter="${esc(f.key)}">${html}</select>
+      </label>`;
+    }).join('');
+  }
+
+  function renderParamResults() {
+    const mode = paramMode(state.kindMode);
+    const filters = getFilters(mode.id);
+    const all = modeProducts(mode);
+    const activeFilters = Object.entries(filters).filter(([, v]) => v != null && v !== '');
+    const matched = all.filter(([, p]) => activeFilters.every(([key, value]) => String(p[key] ?? '') === String(value)));
+    matched.sort(([, a], [, b]) => String(a.name || '').localeCompare(String(b.name || ''), 'ru', { numeric: true }));
+
+    const limit = 80;
+    const shown = matched.slice(0, limit);
+    const head = matched.length
+      ? `<div class="din-results-head">Найдено: <b>${matched.length}</b>${matched.length > limit ? ` · показаны первые ${limit} — уточните параметры` : ''}</div>`
+      : '<div class="din-empty">Ничего не найдено — попробуйте изменить параметры.</div>';
+
+    const rows = shown.map(([article, p]) => {
+      const sel = state.selected.get(article);
+      const meta = productMeta(p);
+      return `<div class="din-product-row${sel ? ' is-selected' : ''}">
+        <div class="din-product-main">
+          <div class="din-product-name">${esc(p.name)}</div>
+          <div class="din-product-meta"><span class="din-product-art">${esc(article)}</span>${meta ? ` · ${esc(meta)}` : ''}</div>
+        </div>
+        <button type="button" class="din-add-product" data-add-product="${esc(article)}">+ В выбор${sel ? ` ×${sel.qty}` : ''}</button>
+      </div>`;
+    }).join('');
+
+    els.paramResults.innerHTML = head + (rows ? `<div class="din-product-list">${rows}</div>` : '');
+  }
+
+  function addProduct(article, explicitProduct) {
+    const appById = apparatusById();
+    const product = explicitProduct || state.products[article] || null;
+    if (!product) return;
+    const existing = state.selected.get(article);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      state.selected.set(article, {
+        article,
+        name: product.name || canonicalName(article),
+        qty: 1,
+        product,
+        category: defaultCategory(product, appById),
+      });
+    }
+    renderSelected();
+    renderResult();
+    if (state.mode === 'params') renderParamResults();
+    if (state.mode === 'search') renderSearchResults();
+  }
+
+  function addSearchItem(article, name) {
+    const product = state.products[article] || null;
+    if (product) {
+      addProduct(article, product);
+      return;
+    }
+    const existing = state.selected.get(article);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      state.selected.set(article, {
+        article,
+        name: name || canonicalName(article),
+        qty: 1,
+        product: null,
+        category: '',
+      });
+    }
+    renderSelected();
+    renderResult();
+    renderSearchResults();
+  }
+
+  // ---------- Поиск по всем товарам ----------
+  async function ensureSearchIndex() {
+    if (state.searchIndex) return;
+    if (state.searchLoading) return;
+    state.searchLoading = true;
+    state.searchError = '';
+    renderSearchResults();
+    try {
+      state.searchIndex = await fetchGzipJson('products_index.json.gz?v=1');
+    } catch (err) {
+      state.searchError = err && err.message ? err.message : String(err);
+    } finally {
+      state.searchLoading = false;
+      renderSearchResults();
+    }
+  }
+
+  function renderSearchResults() {
+    if (!els.searchResults) return;
+    if (state.searchLoading) {
+      els.searchResults.innerHTML = '<div class="din-empty">Загружаем поиск по прайсу…</div>';
+      return;
+    }
+    if (state.searchError) {
+      els.searchResults.innerHTML = `<div class="din-alert din-alert--error">Не удалось загрузить поиск: ${esc(state.searchError)}</div>`;
+      return;
+    }
+    if (!state.searchIndex) {
+      els.searchResults.innerHTML = '';
+      return;
+    }
+    const query = String(state.searchQuery || '').trim().toLowerCase();
+    if (query.length < 2) {
+      els.searchResults.innerHTML = '<div class="din-empty">Введите минимум 2 символа — например, «ВА47-29» или «318180».</div>';
+      return;
+    }
+    const tokens = query.split(/\s+/).filter(Boolean);
+    const items = state.searchIndex.items || [];
+    const matched = [];
+    for (const pair of items) {
+      const article = String(pair[0]);
+      const name = String(pair[1]);
+      const lowerName = name.toLowerCase();
+      const lowerArt = article.toLowerCase();
+      if (!tokens.every(t => lowerName.includes(t) || lowerArt.includes(t))) continue;
+      matched.push([article, name]);
+      if (matched.length >= 60) break;
+    }
+    if (!matched.length) {
+      els.searchResults.innerHTML = '<div class="din-empty">Ничего не найдено.</div>';
+      return;
+    }
+    const rows = matched.map(([article, name]) => {
+      const product = state.products[article] || null;
+      const sel = state.selected.get(article);
+      const badge = product
+        ? `<span class="din-product-tag">${esc(productKindLabel(product.kind))}${product.modules != null ? ` · ${esc(product.modules)} мод.` : ''}</span>`
+        : '<span class="din-product-tag din-product-tag--separate">вне подбора</span>';
+      return `<div class="din-product-row${sel ? ' is-selected' : ''}">
+        <div class="din-product-main">
+          <div class="din-product-name">${esc(name)}</div>
+          <div class="din-product-meta"><span class="din-product-art">${esc(article)}</span> ${badge}</div>
+        </div>
+        <button type="button" class="din-add-product" data-add-search="${esc(article)}" data-search-name="${esc(name)}">+ В выбор${sel ? ` ×${sel.qty}` : ''}</button>
+      </div>`;
+    }).join('');
+    els.searchResults.innerHTML = `<div class="din-results-head">Показаны первые ${matched.length} совпадений — уточните запрос</div><div class="din-product-list">${rows}</div>`;
+  }
+
+  // ---------- Выбранные аппараты (для режимов параметров/поиска) ----------
+  function categorySelectHtml(item, appById) {
+    const groups = new Map();
+    for (const app of state.data.apparatus || []) {
+      const g = app.group || 'other';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(app);
+    }
+    let html = `<option value=""${item.category ? '' : ' selected'}>Не учитывать (отдельно)</option>`;
+    for (const [group, list] of groups) {
+      html += `<optgroup label="${esc(GROUP_LABELS[group] || group)}">`;
+      for (const app of list) {
+        html += `<option value="${esc(app.id)}"${item.category === app.id ? ' selected' : ''}>${esc(app.label)}</option>`;
+      }
+      html += '</optgroup>';
+    }
+    return html;
+  }
+
+  function renderSelected() {
+    if (!els.selectedWrap || !els.selectedProducts) return;
+    const show = state.mode !== 'quick' && state.selected.size > 0;
+    els.selectedWrap.hidden = !show;
+    if (!show) {
+      els.selectedProducts.innerHTML = '';
+      return;
+    }
+    const appById = apparatusById();
+    const rows = [];
+    for (const item of state.selected.values()) {
+      const product = item.product;
+      const meta = product ? productMeta(product) : 'вне подбора';
+      let catSelect = '';
+      if (product) {
+        catSelect = `<select class="din-category-select" data-sel-cat="${esc(item.article)}" aria-label="Категория ${esc(item.name)}">${categorySelectHtml(item, appById)}</select>`;
+      }
+      rows.push(`<div class="din-selected-row${product ? '' : ' din-selected-row--separate'}" data-selected-article="${esc(item.article)}">
+        <div class="din-selected-main">
+          <div class="din-selected-name">${esc(item.name)}</div>
+          <div class="din-selected-meta">
+            <span class="din-product-art">${esc(item.article)}</span>
+            <span>${esc(meta)}</span>
+          </div>
+          ${catSelect}
+        </div>
+        <div class="din-selected-controls">
+          <div class="din-stepper">
+            <button type="button" data-sel-action="dec" data-article="${esc(item.article)}" aria-label="Уменьшить">−</button>
+            <input type="number" data-sel-qty="${esc(item.article)}" min="1" max="999" step="1" value="${esc(item.qty)}" aria-label="Количество">
+            <button type="button" data-sel-action="inc" data-article="${esc(item.article)}" aria-label="Увеличить">+</button>
+          </div>
+          <button type="button" class="din-remove-btn" data-sel-remove="${esc(item.article)}" title="Убрать">×</button>
+        </div>
+      </div>`);
+    }
+    els.selectedProducts.innerHTML = rows.join('');
+  }
+
+  function changeSelectedQty(article, value) {
+    const item = state.selected.get(article);
+    if (!item) return;
+    const qty = Math.max(1, Math.min(999, parseInt(value, 10) || 1));
+    item.qty = qty;
+    renderSelected();
     renderResult();
   }
 
-  function buildItems(result) {
+  // ---------- Расчёт и результат ----------
+  function computeContext() {
+    if (!state.data || !window.DinCalc) return null;
+    if (state.mode === 'quick') {
+      const apparatus = {};
+      for (const [id, qty] of state.counts) {
+        if (qty > 0) apparatus[id] = qty;
+      }
+      const hasAny = Object.keys(apparatus).length > 0;
+      const result = window.DinCalc.calculate({
+        apparatus,
+        inputCurrent: state.inputCurrent,
+        reservePct: state.reservePct,
+        npMode: state.npMode,
+        enclosureBranch: state.branch,
+      }, state.data);
+      const generated = buildGeneratedItems(result);
+      return {
+        hasAny,
+        result,
+        generated,
+        separate: [],
+        manualMain: [],
+        note: 'Копируется подобранная оболочка и комплектующие. Аппараты из опросника в этот буфер не входят — для полной спецификации используйте COPY в поиске.',
+      };
+    }
+
+    const appById = apparatusById();
+    const apparatus = {};
+    const moduleOverrides = {};
+    const manualMain = [];
+    const separate = [];
+
+    for (const item of state.selected.values()) {
+      const qty = Math.max(1, parseInt(item.qty, 10) || 1);
+      if (item.product && item.category) {
+        const app = appById.get(item.category);
+        if (app) {
+          apparatus[item.category] = (apparatus[item.category] || 0) + qty;
+          const mods = Number.isFinite(item.product.modules) ? item.product.modules : app.modules;
+          moduleOverrides[item.category] = (moduleOverrides[item.category] || 0) + mods * qty;
+          manualMain.push({
+            sku: item.article,
+            article: item.article,
+            name: item.name,
+            qty,
+            source: 'manual',
+            status: 'in',
+          });
+        }
+      } else {
+        separate.push({
+          sku: item.article,
+          article: item.article,
+          name: item.name,
+          qty,
+          source: 'manual',
+          status: 'separate',
+        });
+      }
+    }
+
+    const hasAny = Object.keys(apparatus).length > 0;
+    const result = window.DinCalc.calculate({
+      apparatus,
+      moduleOverrides,
+      inputCurrent: state.inputCurrent,
+      reservePct: state.reservePct,
+      npMode: state.npMode,
+      enclosureBranch: state.branch,
+    }, state.data);
+    const generated = buildGeneratedItems(result);
+    return {
+      hasAny,
+      result,
+      generated,
+      separate,
+      manualMain,
+      note: 'Копируются выбранные аппараты, комплектация щита и позиции «Отдельно».',
+    };
+  }
+
+  function buildGeneratedItems(result) {
     const items = [];
     for (const it of (result && result.items) || []) {
       items.push({
@@ -173,28 +658,23 @@
 
   function renderResult() {
     if (!state.data || !window.DinCalc) return;
-    const apparatus = {};
-    for (const [id, qty] of state.counts) {
-      if (qty > 0) apparatus[id] = qty;
-    }
-    const hasAny = Object.keys(apparatus).length > 0;
-    const result = window.DinCalc.calculate({
-      apparatus,
-      inputCurrent: state.inputCurrent,
-      reservePct: state.reservePct,
-      npMode: state.npMode,
-      enclosureBranch: state.branch,
-    }, state.data);
-    const items = buildItems(result);
-    state.lastItems = items;
+    const ctx = computeContext();
+    if (!ctx) return;
+    const { hasAny, result, generated, separate, manualMain, note } = ctx;
+    const isQuick = state.mode === 'quick';
+    const hasSelection = isQuick ? hasAny : state.selected.size > 0;
+    const allCopyItems = [...manualMain, ...generated, ...separate];
+    state.lastItems = allCopyItems;
 
-    const parts = [];
-    if (!hasAny) {
-      parts.push('<div class="din-alert din-alert--info">Добавьте аппараты в опроснике слева — здесь появится подобранный корпус и комплектация.</div>');
-      els.result.innerHTML = parts.join('');
+    if (!hasSelection) {
+      const emptyText = isQuick
+        ? 'Отметьте количество аппаратов в быстром расчёте слева — здесь появится подобранный корпус и комплектация.'
+        : 'Выберите аппараты в подборе по параметрам или через поиск слева — здесь появится подобранный корпус и комплектация.';
+      els.result.innerHTML = `<div class="din-alert din-alert--info">${esc(emptyText)}</div>`;
       return;
     }
 
+    const parts = [];
     parts.push(`<div class="din-summary">
       <span>Модулей: <b>${esc(result.totals.modules)}</b></span>
       <span>С запасом: <b>${esc(result.totals.requiredModules)}</b></span>
@@ -203,6 +683,7 @@
 
     if (result.errors && result.errors.length) {
       for (const err of result.errors) {
+        if (err.code === 'no_apparatus' && separate.length) continue;
         parts.push(`<div class="din-alert din-alert--error">${esc(err.message)}</div>`);
       }
     }
@@ -253,7 +734,7 @@
           </select>
         </div>
       </div>`);
-    } else if (!(result.errors && result.errors.length)) {
+    } else if (!(result.errors && result.errors.some(e => e.code !== 'no_apparatus')) && !separate.length) {
       parts.push('<div class="din-alert din-alert--warning">Оболочка не подобрана: сборка не помещается в модульный щит.</div>');
     }
 
@@ -267,22 +748,36 @@
       }
     }
 
-    if (items.length) {
+    if (generated.length) {
       parts.push('<div><div class="din-bom-title">Комплектация щита</div><div class="din-bom-list">');
-      for (const it of items) {
+      for (const it of generated) {
         parts.push(`<div class="din-bom-row">
           <span class="din-bom-name">${esc(it.name)}</span>
           <span class="din-bom-art">${esc(it.article)}</span>
           <span class="din-bom-qty">× ${esc(it.qty)}</span>
         </div>`);
       }
-      parts.push('</div>');
+      parts.push('</div></div>');
+    }
+
+    if (separate.length) {
+      parts.push('<div><div class="din-bom-title">Отдельно (не входит в щит)</div><div class="din-bom-list">');
+      for (const it of separate) {
+        parts.push(`<div class="din-bom-row">
+          <span class="din-bom-name">${esc(it.name)}</span>
+          <span class="din-bom-art">${esc(it.article)}</span>
+          <span class="din-bom-qty">× ${esc(it.qty)}</span>
+        </div>`);
+      }
+      parts.push('</div></div>');
+    }
+
+    if (allCopyItems.length) {
       parts.push('<div class="din-copy-actions">');
       parts.push(`<button type="button" class="din-btn din-btn--primary" id="dinCopyNormal" data-copy="normal">Копировать</button>`);
       parts.push(`<button type="button" class="din-btn" id="dinCopyOpresh" data-copy="opresh">Скопировать ОПРЕШ</button>`);
       parts.push('</div>');
-      parts.push('<div class="din-hint" style="margin:8px 0 0">Копируется подобранная оболочка и комплектующие. Аппараты из опросника в этот буфер не входят — для полной спецификации используйте COPY в поиске.</div>');
-      parts.push('</div>');
+      parts.push(`<div class="din-hint" style="margin:8px 0 0">${esc(note)}</div>`);
     }
 
     els.result.innerHTML = parts.join('');
@@ -291,7 +786,14 @@
   async function copyItems(opresh) {
     const items = state.lastItems || [];
     if (!items.length) return;
-    const text = window.DinFormat.formatItems(items, { opresh: !!opresh, brand: 'КЭАЗ' });
+    const payload = items.map(i => ({
+      sku: i.sku != null ? i.sku : i.article,
+      name: i.name,
+      qty: i.qty,
+      source: i.source || 'shield',
+      status: i.status || '',
+    }));
+    const text = window.DinFormat.formatItems(payload, { opresh: !!opresh, brand: 'КЭАЗ' });
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -308,17 +810,57 @@
     showToast(opresh ? 'Скопировано в формате ОПРЕШ' : 'Скопировано');
   }
 
+  // ---------- Переключение режимов ----------
+  function setMode(mode) {
+    if (!['params', 'quick', 'search'].includes(mode)) return;
+    state.mode = mode;
+    if (els.modeHint) els.modeHint.textContent = MODE_HINTS[mode];
+    document.querySelectorAll('.din-mode-tabs .din-tab').forEach(btn => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-din-mode') === mode);
+    });
+    if (els.paramsPanel) els.paramsPanel.hidden = mode !== 'params';
+    if (els.quickPanel) els.quickPanel.hidden = mode !== 'quick';
+    if (els.searchPanel) els.searchPanel.hidden = mode !== 'search';
+    renderSelected();
+    if (mode === 'search') {
+      ensureSearchIndex();
+      renderSearchResults();
+      if (els.searchInput) setTimeout(() => els.searchInput.focus(), 0);
+    }
+    renderResult();
+  }
+
+  function setKindMode(kindId) {
+    state.kindMode = kindId;
+    renderKindTabs();
+    renderFilters();
+    renderParamResults();
+  }
+
   function resetAll() {
     state.counts.clear();
+    state.selected.clear();
+    state.filters = {};
+    state.kindMode = 'breaker';
+    state.searchQuery = '';
+    state.searchIndex = null;
+    state.searchError = '';
     state.inputCurrent = state.data.defaults?.inputCurrent ?? 63;
     state.reservePct = state.data.defaults?.reservePct ?? 20;
     state.npMode = state.data.defaults?.npMode || 'bar_with_insulators';
-    state.branch = 'auto';
+    state.branch = state.data.defaults?.enclosureBranch || 'shrn_ip41';
+    state.openTreeGroups.clear();
     state.connectorChecked = false;
     state.connectorQty = 1;
+    if (els.searchInput) els.searchInput.value = '';
     renderQuestionnaire();
     renderParams();
     renderTree();
+    renderKindTabs();
+    renderFilters();
+    renderParamResults();
+    renderSelected();
+    renderSearchResults();
     renderResult();
     showToast('Сброшено');
   }
@@ -341,6 +883,74 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll('.din-mode-tabs [data-din-mode]').forEach(btn => {
+      btn.addEventListener('click', () => setMode(btn.getAttribute('data-din-mode')));
+    });
+
+    els.kindTabs && els.kindTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-kind-mode]');
+      if (!btn) return;
+      setKindMode(btn.getAttribute('data-kind-mode'));
+    });
+
+    els.filters && els.filters.addEventListener('change', (e) => {
+      const target = e.target;
+      if (!target.matches('[data-param-filter]')) return;
+      const filters = getFilters(state.kindMode);
+      const key = target.getAttribute('data-param-filter');
+      if (target.value === '') delete filters[key];
+      else filters[key] = target.value;
+      renderParamResults();
+    });
+
+    els.paramResults && els.paramResults.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-add-product]');
+      if (!btn) return;
+      addProduct(btn.getAttribute('data-add-product'));
+    });
+
+    els.searchInput && els.searchInput.addEventListener('input', () => {
+      state.searchQuery = els.searchInput.value;
+      renderSearchResults();
+    });
+    els.searchResults && els.searchResults.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-add-search]');
+      if (!btn) return;
+      addSearchItem(btn.getAttribute('data-add-search'), btn.getAttribute('data-search-name') || '');
+    });
+
+    els.selectedProducts && els.selectedProducts.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sel-action], [data-sel-remove]');
+      if (!btn) return;
+      if (btn.hasAttribute('data-sel-remove')) {
+        const article = btn.getAttribute('data-sel-remove');
+        state.selected.delete(article);
+        renderSelected();
+        renderResult();
+        if (state.mode === 'params') renderParamResults();
+        if (state.mode === 'search') renderSearchResults();
+        return;
+      }
+      const article = btn.getAttribute('data-article');
+      const item = state.selected.get(article);
+      if (!item) return;
+      const delta = btn.getAttribute('data-sel-action') === 'inc' ? 1 : -1;
+      changeSelectedQty(article, item.qty + delta);
+    });
+    els.selectedProducts && els.selectedProducts.addEventListener('change', (e) => {
+      const target = e.target;
+      if (target.matches('[data-sel-qty]')) {
+        changeSelectedQty(target.getAttribute('data-sel-qty'), target.value);
+      } else if (target.matches('[data-sel-cat]')) {
+        const article = target.getAttribute('data-sel-cat');
+        const item = state.selected.get(article);
+        if (item) {
+          item.category = target.value || '';
+          renderResult();
+        }
+      }
+    });
+
     els.questionnaire.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
@@ -353,6 +963,7 @@
       const target = e.target;
       if (target.matches('[data-qty-id]')) setCount(target.getAttribute('data-qty-id'), target.value);
     });
+
     els.params.addEventListener('change', (e) => {
       const target = e.target;
       if (!target.matches('[data-din-field]')) return;
@@ -375,13 +986,34 @@
         }
       }
     });
+
+    els.tree.addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-tree-toggle]');
+      if (!toggle) return;
+      const id = toggle.getAttribute('data-tree-toggle');
+      const branch = toggle.closest('.din-tree-branch');
+      const open = !state.openTreeGroups.has(id);
+      if (open) state.openTreeGroups.add(id);
+      else state.openTreeGroups.delete(id);
+      if (branch) {
+        branch.classList.toggle('is-open', open);
+        const children = branch.querySelector(':scope > .din-tree-children');
+        if (children) children.hidden = !open;
+      }
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
     els.tree.addEventListener('change', (e) => {
       const target = e.target;
       if (target.name === 'din-branch' && target.type === 'radio') {
-        state.branch = target.value || 'auto';
+        state.branch = target.value || (state.data.defaults?.enclosureBranch || 'shrn_ip41');
+        els.tree.querySelectorAll('.din-tree-pill--leaf').forEach(el => {
+          const input = el.querySelector('input[type="radio"]');
+          el.classList.toggle('is-selected', !!(input && input.checked));
+        });
         renderResult();
       }
     });
+
     els.result.addEventListener('change', (e) => {
       const target = e.target;
       if (target.id === 'dinConnectorChk') {
@@ -397,6 +1029,7 @@
       if (!btn) return;
       copyItems(btn.getAttribute('data-copy') === 'opresh');
     });
+
     els.reset && els.reset.addEventListener('click', resetAll);
     els.themeToggle && els.themeToggle.addEventListener('click', toggleTheme);
     els.scrollTop && els.scrollTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -406,7 +1039,18 @@
     els.loading = document.getElementById('dinLoading');
     els.error = document.getElementById('dinError');
     els.app = document.getElementById('dinApp');
+    els.modeHint = document.getElementById('dinModeHint');
+    els.paramsPanel = document.getElementById('dinParamsPanel');
+    els.quickPanel = document.getElementById('dinQuickPanel');
+    els.searchPanel = document.getElementById('dinSearchPanel');
+    els.kindTabs = document.getElementById('dinKindTabs');
+    els.filters = document.getElementById('dinFilters');
+    els.paramResults = document.getElementById('dinParamResults');
     els.questionnaire = document.getElementById('dinQuestionnaire');
+    els.searchInput = document.getElementById('dinSearchInput');
+    els.searchResults = document.getElementById('dinSearchResults');
+    els.selectedWrap = document.getElementById('dinSelectedWrap');
+    els.selectedProducts = document.getElementById('dinSelectedProducts');
     els.params = document.getElementById('dinParams');
     els.tree = document.getElementById('dinTree');
     els.result = document.getElementById('dinResult');
@@ -423,6 +1067,16 @@
     return resp.json();
   }
 
+  async function fetchGzipJson(url) {
+    const resp = await fetch(url, { cache: 'force-cache' });
+    if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
+    if (typeof DecompressionStream !== 'function' || !resp.body) {
+      throw new Error('Браузер не поддерживает DecompressionStream для gzip');
+    }
+    const stream = resp.body.pipeThrough(new DecompressionStream('gzip'));
+    return new Response(stream).json();
+  }
+
   async function init() {
     collectEls();
     updateThemeLabel();
@@ -434,21 +1088,30 @@
       return;
     }
     try {
-      const [data, prices] = await Promise.all([
-        fetchJson('data.json?v=1'),
-        fetchJson('prices.json?v=1'),
+      const [data, prices, productsPayload] = await Promise.all([
+        fetchJson('data.json?v=2'),
+        fetchJson('prices.json?v=2'),
+        fetchGzipJson('modular_products.json.gz?v=1'),
       ]);
       state.data = data;
       state.prices = prices || {};
+      state.products = (productsPayload && productsPayload.articles) || {};
+      state.productsLoaded = true;
       state.inputCurrent = data.defaults?.inputCurrent ?? 63;
       state.reservePct = data.defaults?.reservePct ?? 20;
       state.npMode = data.defaults?.npMode || 'bar_with_insulators';
+      state.branch = data.defaults?.enclosureBranch || 'shrn_ip41';
       renderQuestionnaire();
       renderParams();
       renderTree();
+      renderKindTabs();
+      renderFilters();
+      renderParamResults();
+      renderSelected();
       renderResult();
       els.loading.hidden = true;
       els.app.hidden = false;
+      setMode('params');
     } catch (err) {
       els.loading.hidden = true;
       els.error.hidden = false;

@@ -137,7 +137,6 @@ PRO_BLANK = {
 }
 
 TREE = [
-    {"id": "auto", "label": "Авто"},
     {
         "id": "shrn",
         "label": "ЩРн",
@@ -590,6 +589,7 @@ def build_payload(sheets: dict[str, dict[int, dict[int, str]]]) -> dict:
             "inputCurrent": int(opt_num(sheet1, 1, "B") or 63),
             "reservePct": int(opt_num(sheet1, 4, "G") or 20),
             "npMode": "bar_with_insulators",
+            "enclosureBranch": "shrn_ip41",
             "enclosureForm": raw_cell(sheet1, 4, "H"),
         },
         "inputCurrents": input_currents or [63, 100, 125],
@@ -668,7 +668,7 @@ def validate(data: dict) -> list[str]:
         if children:
             for child in children:
                 walk(child)
-        elif node.get("id") != "auto" and node.get("id") not in families:
+        elif node.get("id") not in families:
             errors.append(f"дерево: лист {node.get('id')} отсутствует в enclosureFamilies")
 
     for node in data.get("enclosureTree", []):

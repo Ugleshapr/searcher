@@ -5,6 +5,7 @@
     "inputCurrent": 63,
     "reservePct": 20,
     "npMode": "bar_with_insulators",
+    "enclosureBranch": "shrn_ip41",
     "enclosureForm": "Щит металлический навесной IP41"
   },
   "inputCurrents": [
@@ -237,10 +238,6 @@
     }
   ],
   "enclosureTree": [
-    {
-      "id": "auto",
-      "label": "Авто"
-    },
     {
       "id": "shrn",
       "label": "ЩРн",

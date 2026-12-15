@@ -54849,7 +54849,9 @@
       "modules": 3,
       "widthMm": 52.8,
       "heightMm": 87,
-      "depthMm": 70.5
+      "depthMm": 70.5,
+      "category": "afdd_2p",
+      "roleDefault": "outgoing"
     },
     "339085": {
       "kind": "afdd",
@@ -54857,7 +54859,9 @@
       "modules": 3,
       "widthMm": 52.8,
       "heightMm": 87,
-      "depthMm": 70.5
+      "depthMm": 70.5,
+      "category": "afdd_2p",
+      "roleDefault": "outgoing"
     },
     "339086": {
       "kind": "afdd",
@@ -54865,7 +54869,9 @@
       "modules": 3,
       "widthMm": 52.8,
       "heightMm": 87,
-      "depthMm": 70.5
+      "depthMm": 70.5,
+      "category": "afdd_2p",
+      "roleDefault": "outgoing"
     },
     "339087": {
       "kind": "afdd",
@@ -54873,7 +54879,9 @@
       "modules": 3,
       "widthMm": 52.8,
       "heightMm": 87,
-      "depthMm": 70.5
+      "depthMm": 70.5,
+      "category": "afdd_2p",
+      "roleDefault": "outgoing"
     },
     "339088": {
       "kind": "afdd",
@@ -54881,7 +54889,9 @@
       "modules": 3,
       "widthMm": 52.8,
       "heightMm": 87,
-      "depthMm": 70.5
+      "depthMm": 70.5,
+      "category": "afdd_2p",
+      "roleDefault": "outgoing"
     },
     "339089": {
       "kind": "afdd",
@@ -54889,7 +54899,9 @@
       "modules": 3,
       "widthMm": 52.8,
       "heightMm": 87,
-      "depthMm": 70.5
+      "depthMm": 70.5,
+      "category": "afdd_2p",
+      "roleDefault": "outgoing"
     },
     "339090": {
       "kind": "afdd",
@@ -54897,7 +54909,9 @@
       "modules": 3,
       "widthMm": 52.8,
       "heightMm": 87,
-      "depthMm": 70.5
+      "depthMm": 70.5,
+      "category": "afdd_2p",
+      "roleDefault": "outgoing"
     },
     "339091": {
       "kind": "afdd",
@@ -54905,7 +54919,9 @@
       "modules": 3,
       "widthMm": 52.8,
       "heightMm": 87,
-      "depthMm": 70.5
+      "depthMm": 70.5,
+      "category": "afdd_2p",
+      "roleDefault": "outgoing"
     },
     "339171": {
       "kind": "breaker",

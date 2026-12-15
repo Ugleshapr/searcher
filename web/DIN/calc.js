@@ -76,7 +76,6 @@
 
   function resolveAllowedFamilies(selection, data, familyOrder, families) {
     const tree = data.enclosureTree || [];
-    if (!selection || selection === 'auto') return familyOrder.slice();
     if (families[selection]) return [selection];
     const node = findTreeNode(tree, selection);
     if (node) {
@@ -102,6 +101,9 @@
       }
     }
 
+    const overrides = input && input.moduleOverrides && typeof input.moduleOverrides === 'object'
+      ? input.moduleOverrides
+      : {};
     let modules = 0;
     let nSlots = 0;
     let peSlots = 0;
@@ -117,7 +119,11 @@
         continue;
       }
       if (!qty) continue;
-      const appModules = app.modules * qty;
+      const hasOverride = Object.prototype.hasOwnProperty.call(overrides, id);
+      const overrideValue = hasOverride ? Number(overrides[id]) : NaN;
+      const appModules = hasOverride && Number.isFinite(overrideValue) && overrideValue >= 0
+        ? overrideValue
+        : app.modules * qty;
       byIdModules.set(id, appModules);
       modules += appModules;
       nSlots += app.nSlots * qty;
@@ -237,9 +243,12 @@
     const inputCurrent = raw.inputCurrent == null ? num(defaults.inputCurrent, 63) : Number(raw.inputCurrent);
     const reservePct = raw.reservePct == null ? num(defaults.reservePct, 20) : Number(raw.reservePct);
     const npMode = raw.npMode == null ? (defaults.npMode || 'bar_with_insulators') : String(raw.npMode);
-    const branchSelection = raw.enclosureBranch == null
-      ? (raw.enclosure == null ? 'auto' : raw.enclosure)
+    const requestedBranch = raw.enclosureBranch == null
+      ? raw.enclosure
       : raw.enclosureBranch;
+    const branchSelection = (requestedBranch == null || requestedBranch === '' || requestedBranch === 'auto')
+      ? (defaults.enclosureBranch || 'shrn_ip41')
+      : String(requestedBranch);
 
     const allowedCurrents = (data.inputCurrents || [63, 100, 125]).map(Number);
     if (!allowedCurrents.includes(inputCurrent)) {
