@@ -5045,3 +5045,115 @@ html[data-color-scheme="dark"] .theme-icon--moon {
 .din-tree-children {
   flex-direction: row;
 }
+
+/* ===== Компактное дерево корпусов: чистые пилюли ===== */
+.din-tree--compact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.din-tree-top,
+.din-tree-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.din-tree-sub {
+  padding: 6px 8px;
+  border-radius: 18px;
+  border: 1px dashed var(--color-border);
+  background: var(--color-secondary);
+}
+
+.din-tree-sub-label {
+  padding: 0 2px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.din-tree-sub-label:not(:first-child) {
+  margin-left: 4px;
+}
+
+.din-tree--compact .din-tree-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.2;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.din-tree--compact .din-tree-pill:hover {
+  background: var(--color-secondary);
+  color: var(--color-text);
+}
+
+.din-tree--compact .din-tree-pill--group {
+  background: var(--color-secondary);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.din-tree--compact .din-tree-pill.is-active,
+.din-tree--compact .din-tree-pill.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.din-advisor {
+  gap: 10px;
+}
+
+.din-advisor .din-section {
+  padding: 10px 12px;
+}
+
+.din-advisor .din-params-grid {
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.din-advisor .din-tree-block {
+  padding-top: 8px;
+}
+
+[data-theme='dark'] .din-tree-sub {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--color-border);
+}
+
+[data-theme='dark'] .din-tree--compact .din-tree-pill {
+  background: transparent;
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+[data-theme='dark'] .din-tree--compact .din-tree-pill--group {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-text);
+}
+
+[data-theme='dark'] .din-tree--compact .din-tree-pill.is-active,
+[data-theme='dark'] .din-tree--compact .din-tree-pill.is-selected {
+  background: rgba(var(--color-primary-rgb, 88, 163, 102), 0.2);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}

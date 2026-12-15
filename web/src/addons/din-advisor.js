@@ -207,25 +207,73 @@
     if (state.open && !(opts && opts.renderUi === false)) render();
   }
 
-  function optionsTree(node) {
-    if (!node || node.id === 'auto') return '';
-    const children = node.children || [];
-    if (children.length) {
-      const isOpen = state.openTreeGroups.has(node.id);
-      const hasNested = children.some(c => Array.isArray(c.children) && c.children.length);
-      return `<div class="din-tree-branch${isOpen ? ' is-open' : ''}" data-tree-id="${esc(node.id)}">
-        <button type="button" class="din-tree-pill din-tree-pill--group" data-tree-toggle="${esc(node.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
-          <span>${esc(node.label)}</span>
-          <span class="din-pill-caret" aria-hidden="true">▾</span>
-        </button>
-        <div class="din-tree-children${hasNested ? ' din-tree-children--branches' : ''}"${isOpen ? '' : ' hidden'}>${children.map(optionsTree).join('')}</div>
-      </div>`;
+  function treeRoots() {
+    return ((state.data && state.data.enclosureTree) || []).filter(n => n && n.id !== 'auto');
+  }
+
+  function leavesUnder(node) {
+    const out = [];
+    const walk = n => {
+      if (!n) return;
+      if (Array.isArray(n.children) && n.children.length) n.children.forEach(walk);
+      else if (n.id) out.push(n);
+    };
+    walk(node);
+    return out;
+  }
+
+  function findTreePath(node, leafId, trail) {
+    if (!node) return null;
+    const path = [...(trail || []), node];
+    if (Array.isArray(node.children) && node.children.length) {
+      for (const child of node.children) {
+        const found = findTreePath(child, leafId, path);
+        if (found) return found;
+      }
+      return null;
     }
-    const checked = state.input.branch === node.id ? ' checked' : '';
-    return `<label class="din-tree-pill din-tree-pill--leaf${checked ? ' is-selected' : ''}">
-      <input type="radio" class="din-choice" name="din-branch" value="${esc(node.id)}"${checked}>
-      <span>${esc(node.label)}</span>
-    </label>`;
+    return node.id === leafId ? path : null;
+  }
+
+  function findTreeNode(node, id) {
+    if (!node) return null;
+    if (node.id === id) return node;
+    for (const child of node.children || []) {
+      const found = findTreeNode(child, id);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function renderTreePills() {
+    const roots = treeRoots();
+    if (!roots.length) return '';
+    const branch = state.input.branch;
+    let activeRoot = roots.find(r => findTreePath(r, branch)) || roots[0];
+    const path = findTreePath(activeRoot, branch) || [activeRoot];
+    const top = `<div class="din-tree-top">${roots.map(root => (
+      `<button type="button" class="din-tree-pill din-tree-pill--group${root === activeRoot ? ' is-active' : ''}" data-tree-root="${esc(root.id)}">${esc(root.label)}</button>`
+    )).join('')}</div>`;
+    const children = activeRoot.children || [];
+    const nested = children.some(c => Array.isArray(c.children) && c.children.length);
+    let sub = '';
+    if (nested) {
+      const activeBranchNode = path[1] && children.includes(path[1]) ? path[1] : children[0];
+      const mountBtns = children.map(child => (
+        `<button type="button" class="din-tree-pill din-tree-pill--leaf${child === activeBranchNode ? ' is-selected' : ''}" data-tree-branch="${esc(child.id)}">${esc(child.label)}</button>`
+      )).join('');
+      const leafBtns = leavesUnder(activeBranchNode).map(leaf => (
+        `<button type="button" class="din-tree-pill din-tree-pill--leaf${branch === leaf.id ? ' is-selected' : ''}" data-tree-leaf="${esc(leaf.id)}">${esc(leaf.label)}</button>`
+      )).join('');
+      sub = `<div class="din-tree-sub"><span class="din-tree-sub-label">Монтаж</span>${mountBtns}<span class="din-tree-sub-label">Дверца</span>${leafBtns}</div>`;
+    } else if (children.length > 1) {
+      const leafBtns = children.map(leaf => (
+        `<button type="button" class="din-tree-pill din-tree-pill--leaf${branch === leaf.id ? ' is-selected' : ''}" data-tree-leaf="${esc(leaf.id)}">${esc(leaf.label)}</button>`
+      )).join('');
+      const label = activeRoot.id === 'shrn' || activeRoot.id === 'shmp' ? 'IP' : 'Исполнение';
+      sub = `<div class="din-tree-sub"><span class="din-tree-sub-label">${esc(label)}</span>${leafBtns}</div>`;
+    }
+    return top + sub;
   }
 
   function renderCategorySelect(item, category, appById) {
@@ -333,9 +381,7 @@
 
     parts.push('<div class="din-tree-block">');
     parts.push('<div class="din-field__label">Тип корпуса</div>');
-    parts.push('<div class="din-tree">');
-    for (const node of (state.data.enclosureTree || [])) { if (node.id !== 'auto') parts.push(optionsTree(node)); }
-    parts.push('</div></div>');
+    parts.push(`<div class="din-tree din-tree--compact">${renderTreePills()}</div></div>`);
     parts.push('</section>');
 
     // Результат
@@ -573,19 +619,35 @@
   function onMountClick(e) {
     const target = e.target;
     if (!target || !target.closest) return;
-    const treeToggle = target.closest('[data-tree-toggle]');
-    if (treeToggle) {
-      const id = treeToggle.getAttribute('data-tree-toggle');
-      const branch = treeToggle.closest('.din-tree-branch');
-      const open = !state.openTreeGroups.has(id);
-      if (open) state.openTreeGroups.add(id);
-      else state.openTreeGroups.delete(id);
-      if (branch) {
-        branch.classList.toggle('is-open', open);
-        const children = branch.querySelector(':scope > .din-tree-children');
-        if (children) children.hidden = !open;
+    const rootBtn = target.closest('[data-tree-root]');
+    if (rootBtn) {
+      const root = treeRoots().find(r => r.id === rootBtn.getAttribute('data-tree-root'));
+      if (root) {
+        const leaves = leavesUnder(root);
+        if (leaves.length && !leaves.some(l => l.id === state.input.branch)) {
+          state.input.branch = leaves[0].id;
+        }
+        refresh();
       }
-      treeToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      return;
+    }
+    const branchBtn = target.closest('[data-tree-branch]');
+    if (branchBtn) {
+      const root = treeRoots().find(r => findTreePath(r, state.input.branch)) || treeRoots()[0];
+      const node = findTreeNode(root, branchBtn.getAttribute('data-tree-branch'));
+      if (node) {
+        const leaves = leavesUnder(node);
+        const opaque = String(state.input.branch || '').endsWith('_opaque');
+        const leaf = leaves.find(l => opaque ? l.id.endsWith('_opaque') : l.id.endsWith('_transparent')) || leaves[0];
+        if (leaf) state.input.branch = leaf.id;
+        refresh();
+      }
+      return;
+    }
+    const leafBtn = target.closest('[data-tree-leaf]');
+    if (leafBtn) {
+      state.input.branch = leafBtn.getAttribute('data-tree-leaf') || state.input.branch;
+      refresh();
       return;
     }
     if (target.closest('#dinCopyBtn')) {
