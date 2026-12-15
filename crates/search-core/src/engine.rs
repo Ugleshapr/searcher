@@ -16,6 +16,9 @@ static RE_FUSE_U3: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)(?:^|[^a-z0-9а-яё])(y3|у3)(?:$|[^a-z0-9а-яё])").unwrap()
 });
 
+/// Бонус исполнениям с катушкой 220–230 В в запросах-категориях контакторов.
+const CONTACTOR_COIL_BONUS: i32 = 500;
+
 pub fn extract_amp_from_str(s: &str) -> Option<u32> {
     if let Ok(Some(caps)) = RE_AMP_STR.captures(s) {
         if let Some(m) = caps.get(1) {
@@ -77,6 +80,35 @@ impl SearchEngine {
             return SearchResponse { total: 0, results: Vec::new(), all_articles: Vec::new() };
         }
 
+        // Вариант запроса в другой раскладке клавиатуры.
+        // Нужен и smart-поиску, и правилам контакторных катушек ниже.
+        let q_swapped = swap_keyboard_layout(q_trimmed);
+        let q_swapped_aliased = apply_uz_aliases(&q_swapped);
+        let swapped_tokens: Vec<&str> = q_swapped_aliased
+            .split(|c: char| !c.is_alphanumeric() && c != '/')
+            .filter(|s| !s.is_empty())
+            .take(18)
+            .collect();
+        let swapped_parts: Vec<String> = swapped_tokens
+            .iter()
+            .map(|t| {
+                let slice = if t.len() > 64 { &t[..64] } else { t };
+                normalize_for_fuzzy_search(slice)
+            })
+            .filter(|p| !p.is_empty())
+            .collect();
+
+        // Для запросов-категорий контакторов поднимаем исполнения с катушкой 220–230 В,
+        // но только если пользователь не указал явно другую катушку.
+        let q_lower = q_trimmed.to_lowercase();
+        let q_swapped_lower = q_swapped.to_lowercase();
+        let coil_boost_allowed = (is_contactor_family_query(&q_lower)
+            || is_contactor_family_query(&q_swapped_lower)
+            || parts.iter().any(|p| p == "km")
+            || swapped_parts.iter().any(|p| p == "km"))
+            && !has_explicit_other_coil(&parts)
+            && !has_explicit_other_coil(&swapped_parts);
+
         let has_letters = q_trimmed.chars().any(|c| c.is_alphabetic());
         let digit_count = q_trimmed.chars().filter(|c| c.is_ascii_digit()).count();
         let permit_article = !has_letters && digit_count > 0 && digit_count % 6 == 0;
@@ -110,23 +142,7 @@ impl SearchEngine {
                 }
             }
         } else {
-            // Smart Search: переключение раскладки (QWERTY <-> ЙЦУКЕН) + устойчивость к опечаткам
-            let q_swapped = swap_keyboard_layout(q_trimmed);
-            let q_swapped_aliased = apply_uz_aliases(&q_swapped);
-            let swapped_tokens: Vec<&str> = q_swapped_aliased
-                .split(|c: char| !c.is_alphanumeric() && c != '/')
-                .filter(|s| !s.is_empty())
-                .take(18)
-                .collect();
-            let swapped_parts: Vec<String> = swapped_tokens
-                .iter()
-                .map(|t| {
-                    let slice = if t.len() > 64 { &t[..64] } else { t };
-                    normalize_for_fuzzy_search(slice)
-                })
-                .filter(|p| !p.is_empty())
-                .collect();
-
+            // Smart Search: устойчивость к опечаткам (раскладка посчитана выше)
             struct SmartToken {
                 primary: String,
                 swapped: Option<String>,
@@ -290,7 +306,7 @@ impl SearchEngine {
             }
 
             // Правила ранжирования (категории, слова, штрафы)
-            self.apply_rank_rules(it, score);
+            self.apply_rank_rules(it, score, coil_boost_allowed);
 
             // Близость номинала (320A vs 315A)
             if let Some(qa) = q_amp {
@@ -461,7 +477,7 @@ impl SearchEngine {
         true
     }
 
-    fn apply_rank_rules(&self, it: &Item, score: &mut i32) {
+    fn apply_rank_rules(&self, it: &Item, score: &mut i32, coil_boost_allowed: bool) {
         let raw_lower = it.name.to_lowercase();
         let nd_lower = &it.name_delim;
 
@@ -501,7 +517,57 @@ impl SearchEngine {
         if it.docs.trim().is_empty() {
             *score -= 400;
         }
+
+        // Запрос-категория контакторов: ходовая катушка 220–230 В идёт наверх.
+        if coil_boost_allowed
+            && (raw_lower.contains("контактор") || raw_lower.contains("пускатель"))
+            && self.has_preferred_contactor_coil(nd_lower)
+        {
+            *score += CONTACTOR_COIL_BONUS;
+        }
     }
+
+    fn has_preferred_contactor_coil(&self, nd: &str) -> bool {
+        const MARKERS: [&str; 7] = ["220ac", "230ac", "220b", "230b", "a230", "e230", "d220"];
+        MARKERS.iter().any(|m| self.word_regex_match(nd, m))
+    }
+}
+
+/// Слова-категории, для которых катушка 220–230 В — самый ходовой вариант.
+fn is_contactor_family_query(text: &str) -> bool {
+    text.contains("контактор")
+        || text.contains("пм12")
+        || text.contains("пмл")
+        || text.contains("optistart")
+}
+
+/// В запросе явно указана другая катушка (24 В, 380 В, A024 и т.п.).
+/// 220/230 и коды A230/E230/D220 «другими» не считаются.
+fn has_explicit_other_coil(parts: &[String]) -> bool {
+    const OTHER_VOLTAGES: [&str; 16] = [
+        "12", "24", "36", "42", "48", "60", "110", "127", "380", "400", "415", "440", "500", "660",
+        "690", "1000",
+    ];
+    parts.iter().any(|p| {
+        let core = p
+            .trim_end_matches("ac")
+            .trim_end_matches("dc")
+            .trim_end_matches('b')
+            .trim_end_matches('v');
+        if OTHER_VOLTAGES.contains(&core) {
+            return true;
+        }
+        if core.len() == 4 {
+            let mut chars = core.chars();
+            if let Some(first) = chars.next() {
+                if matches!(first, 'a' | 'd' | 'e') && chars.clone().all(|c| c.is_ascii_digit()) {
+                    let digits: String = chars.collect();
+                    return digits != "220" && digits != "230";
+                }
+            }
+        }
+        false
+    })
 }
 
 #[cfg(test)]
@@ -595,5 +661,69 @@ mod tests {
         // Короткий токен с опечаткой (<4 символов) не должен матчиться нечетко
         let res_short = engine.search("17А", 10, true);
         assert_eq!(res_short.total, 0);
+    }
+
+    #[test]
+    fn test_contactor_query_prefers_220v_coil() {
+        let items = vec![
+            create_test_item("Контактор ПМЛ-1100-10А-24AC-УХЛ4-Б", "100001"),
+            create_test_item("Контактор ПМЛ-1100-10А-220AC-УХЛ4-Б", "100002"),
+            create_test_item("Контактор КМ-10910-9А-24В-1НО", "100003"),
+            create_test_item("Контактор КМ-10910-9А-230В-1НО", "100004"),
+            create_test_item("Контактор OptiStart K-F-09-30-01-A024", "100005"),
+            create_test_item("Контактор OptiStart K-F-09-30-01-A230", "100006"),
+            create_test_item("Контактор OptiStart K-F-09-30-01-D220", "100007"),
+        ];
+        let engine = SearchEngine::new(items);
+
+        let res = engine.search("контактор", 10, false);
+        assert_eq!(res.total, 7);
+        let top: Vec<&str> = res.results.iter().take(4).map(|r| r.article.as_str()).collect();
+        for expected in ["100002", "100004", "100006", "100007"] {
+            assert!(top.contains(&expected), "220-230 В должен быть в топе: {:?}", top);
+        }
+    }
+
+    #[test]
+    fn test_pm12_query_prefers_220v_coil() {
+        let items = vec![
+            create_test_item("Контактор ПМ12-010100 УХЛ4 В, 24В, (1з) КЭАЗ", "200001"),
+            create_test_item("Контактор ПМ12-010100 УХЛ4 В, 220В, (1з) КЭАЗ", "200002"),
+        ];
+        let engine = SearchEngine::new(items);
+
+        let res = engine.search("пм12", 10, false);
+        assert_eq!(res.total, 2);
+        assert_eq!(res.results[0].article, "200002");
+    }
+
+    #[test]
+    fn test_explicit_other_coil_disables_contactor_boost() {
+        let other = |p: &[&str]| {
+            has_explicit_other_coil(&p.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+        };
+
+        assert!(other(&["km", "380"]));
+        assert!(other(&["km", "380b"]));
+        assert!(other(&["kohtaktop", "24b"]));
+        assert!(other(&["kohtaktop", "a024"]));
+        assert!(other(&["kohtaktop", "d400"]));
+        assert!(!other(&["kohtaktop", "a230"]));
+        assert!(!other(&["kohtaktop", "e230"]));
+        assert!(!other(&["kohtaktop", "220b"]));
+        assert!(!other(&["kohtaktop", "230"]));
+    }
+
+    #[test]
+    fn test_explicit_380_does_not_return_220v_contactors() {
+        let items = vec![
+            create_test_item("Контактор ПМЛ-1100-10А-220AC-УХЛ4-Б", "300001"),
+            create_test_item("Контактор ПМЛ-1100-10А-380AC-УХЛ4-Б", "300002"),
+        ];
+        let engine = SearchEngine::new(items);
+
+        let res = engine.search("пмл 380", 10, false);
+        assert_eq!(res.total, 1);
+        assert_eq!(res.results[0].article, "300002");
     }
 }
