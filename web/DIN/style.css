@@ -1302,3 +1302,75 @@ html[data-theme='dark'] .din-add-product:hover {
 .din-tree-children {
   flex-direction: row;
 }
+
+/* ===== Компактное дерево корпусов: чистые пилюли ===== */
+.din-tree--compact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.din-tree-top,
+.din-tree-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.din-tree-sub {
+  padding: 6px 8px;
+  border-radius: 18px;
+  border: 1px dashed var(--din-border);
+  background: var(--din-control-bg);
+}
+
+.din-tree-sub-label {
+  padding: 0 2px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--din-text-secondary);
+}
+
+.din-tree-sub-label:not(:first-child) {
+  margin-left: 4px;
+}
+
+.din-tree--compact .din-tree-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--din-border);
+  background: transparent;
+  color: var(--din-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s var(--din-ease), border-color 0.15s var(--din-ease), color 0.15s var(--din-ease);
+}
+
+.din-tree--compact .din-tree-pill:hover {
+  background: var(--din-control-hover);
+  color: var(--din-text);
+}
+
+.din-tree--compact .din-tree-pill--group {
+  background: var(--din-control-bg);
+  color: var(--din-text);
+  font-weight: 600;
+}
+
+.din-tree--compact .din-tree-pill.is-active,
+.din-tree--compact .din-tree-pill.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 600;
+}
