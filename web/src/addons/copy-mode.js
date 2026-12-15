@@ -166,36 +166,23 @@
     }).join('\n');
   }
 
-  function getOrderedItems() {
-    if (window.DinFormat && typeof window.DinFormat.formatItems === 'function') {
-      const items = getItems();
-      const { main, separate } = window.DinFormat.splitForCopy(items);
-      return { ordered: [...main, ...separate], items };
-    }
-    return { ordered: getItems(), items: getItems() };
-  }
-
-  async function copyAll() {
-    const items = getItems();
-    if (!items.length) return;
-
+  function buildCopyText(items) {
+    if (!items.length) return '';
     const opresh = window.AppSettings?.opreshMode === true;
-    let text = '';
     if (window.DinFormat && typeof window.DinFormat.formatItems === 'function') {
       const { main, separate } = window.DinFormat.splitForCopy(items);
       const mainText = main.length ? window.DinFormat.formatItems(main, { opresh, brand: 'КЭАЗ' }) : '';
       const sepText = separate.length ? window.DinFormat.formatItems(separate, { opresh, brand: 'КЭАЗ' }) : '';
-      if (mainText && sepText) text = `${mainText}\n\n${sepText}`;
-      else text = mainText || sepText;
-    } else {
-      text = fallbackFormat(items);
+      if (mainText && sepText) return `${mainText}\n\n${sepText}`;
+      return mainText || sepText;
     }
-    if (!text) return;
+    return fallbackFormat(items);
+  }
 
+  async function finishCopy(text) {
+    if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      pulseCopied();
-      clearAll(false, false);
     } catch {
       const ta = document.createElement('textarea');
       ta.value = text;
@@ -205,9 +192,37 @@
       ta.select();
       try { document.execCommand('copy'); } catch {}
       document.body.removeChild(ta);
-      pulseCopied();
-      clearAll(false, false);
     }
+    pulseCopied();
+    clearAll(false, false);
+  }
+
+  async function copyAll() {
+    const items = getItems();
+    const text = buildCopyText(items);
+    if (!text) return;
+    await finishCopy(text);
+  }
+
+  // Копирование из панели подбора: текущий выбор + сгенерированная комплектация
+  // в том же формате, что и верхняя кнопка «Копировать».
+  async function copyWithShield(extraItems) {
+    const manual = getItems().filter(i => i.source !== 'shield');
+    const merged = new Map();
+    for (const raw of Array.isArray(extraItems) ? extraItems : []) {
+      if (!raw) continue;
+      const sku = String(raw.sku != null ? raw.sku : raw.article || '').trim();
+      const name = String(raw.name || '').trim();
+      const qty = Math.max(1, parseInt(raw.qty, 10) || 1);
+      if (!sku || !name) continue;
+      const key = keyOf(sku, name);
+      if (merged.has(key)) merged.get(key).qty += qty;
+      else merged.set(key, { key, sku, name, qty, comment: '', source: 'shield', status: 'generated' });
+    }
+    const items = [...manual, ...merged.values()];
+    const text = buildCopyText(items);
+    if (!text) return;
+    await finishCopy(text);
   }
 
   function pulseCopied() {
@@ -559,6 +574,8 @@
     setStatuses,
     removeByKey,
     replaceShieldItems,
+    copyAll,
+    copyWithShield,
     clearAll,
     expand,
     collapse,

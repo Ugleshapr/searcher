@@ -108,14 +108,14 @@
     if (node.id === 'auto') return '';
     const children = node.children || [];
     if (children.length) {
-      return `<details class="din-tree-group" open>
+      return `<details class="din-tree-group">
         <summary>${esc(node.label)}</summary>
         <div class="din-tree-children">${children.map(treeNode).join('')}</div>
       </details>`;
     }
     const checked = state.branch === node.id ? ' checked' : '';
     return `<label class="din-tree-leaf">
-      <input type="radio" name="din-branch" value="${esc(node.id)}"${checked}>
+      <input type="radio" class="din-choice" name="din-branch" value="${esc(node.id)}"${checked}>
       <span>${esc(node.label)}</span>
     </label>`;
   }
@@ -124,7 +124,7 @@
     const nodes = (state.data.enclosureTree || []).filter(n => n.id !== 'auto');
     els.tree.innerHTML = `
       <label class="din-tree-leaf din-tree-leaf--auto">
-        <input type="radio" name="din-branch" value="auto"${state.branch === 'auto' ? ' checked' : ''}>
+        <input type="radio" class="din-choice" name="din-branch" value="auto"${state.branch === 'auto' ? ' checked' : ''}>
         <span>Авто (подобрать подходящие)</span>
       </label>
       ${nodes.map(treeNode).join('')}`;
@@ -247,7 +247,7 @@
         </div>
         <div class="din-card__note">Корпуса стыкуются по горизонтали и вертикали.</div>
         <div class="din-connector">
-          <label><input type="checkbox" id="dinConnectorChk"${state.connectorChecked ? ' checked' : ''}><span>Добавить: ${esc(connName)} (${esc(c.article)})</span></label>
+          <label><input type="checkbox" class="din-choice" id="dinConnectorChk"${state.connectorChecked ? ' checked' : ''}><span>Добавить: ${esc(connName)} (${esc(c.article)})</span></label>
           <select id="dinConnectorQty" aria-label="Количество коннекторов"${state.connectorChecked ? '' : ' disabled'}>
             ${qtyOpts.join('')}
           </select>

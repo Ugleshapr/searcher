@@ -4761,3 +4761,130 @@ html[data-color-scheme="dark"] .theme-icon--moon {
     flex-basis: 100%;
   }
 }
+
+/* ===================================================================
+   DIN choice controls, copy action and collapsed tree
+   =================================================================== */
+
+.din-choice {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  cursor: pointer;
+  position: relative;
+  box-shadow: none;
+  vertical-align: middle;
+}
+
+.din-choice[type='radio'] {
+  border-radius: 50%;
+}
+
+.din-choice:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.din-choice[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.din-choice[type='radio']:checked::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.din-choice:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+[data-theme='dark'] .din-choice {
+  background-color: #0f1115;
+  border-color: var(--color-border-strong, rgba(255, 255, 255, 0.18));
+}
+
+[data-theme='dark'] .din-choice:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.din-bom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.copy-panel--inline .din-copy-btn {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+  font-weight: 650;
+}
+
+.copy-panel--inline .din-copy-btn:hover,
+.copy-panel--inline .din-copy-btn:focus-visible {
+  background: var(--color-primary-hover, var(--color-primary));
+  border-color: var(--color-primary-hover, var(--color-primary));
+  color: #fff;
+  filter: none;
+}
+
+.copy-panel--inline .din-add-btn {
+  margin-top: 0;
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+  background: transparent;
+}
+
+.copy-panel--inline .din-add-btn:hover,
+.copy-panel--inline .din-add-btn:focus-visible {
+  background: var(--color-secondary);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+[data-theme='dark'] .copy-panel--inline .din-copy-btn {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #0a0b0e;
+}
+
+[data-theme='dark'] .copy-panel--inline .din-copy-btn:hover,
+[data-theme='dark'] .copy-panel--inline .din-copy-btn:focus-visible {
+  filter: brightness(1.06);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #0a0b0e;
+}
+
+[data-theme='dark'] .copy-panel--inline .din-add-btn {
+  background: transparent;
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+[data-theme='dark'] .copy-panel--inline .din-add-btn:hover,
+[data-theme='dark'] .copy-panel--inline .din-add-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}

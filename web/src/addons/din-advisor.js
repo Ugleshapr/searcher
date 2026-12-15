@@ -30,6 +30,7 @@
     connectorChecked: false,
     connectorQty: 1,
     shieldAdded: false,
+    openTreeGroups: new Set(),
     ctx: null,
   };
 
@@ -210,14 +211,15 @@
     if (node.id === 'auto') return '';
     const children = node.children || [];
     if (children.length) {
-      return `<details class="din-tree-group" open>
+      const isOpen = state.openTreeGroups.has(node.id);
+      return `<details class="din-tree-group" data-tree-id="${esc(node.id)}"${isOpen ? ' open' : ''}>
         <summary>${esc(node.label)}</summary>
         <div class="din-tree-children">${children.map(optionsTree).join('')}</div>
       </details>`;
     }
     const checked = state.input.branch === node.id ? ' checked' : '';
     return `<label class="din-tree-leaf">
-      <input type="radio" name="din-branch" value="${esc(node.id)}"${checked}>
+      <input type="radio" class="din-choice" name="din-branch" value="${esc(node.id)}"${checked}>
       <span>${esc(node.label)}</span>
     </label>`;
   }
@@ -329,7 +331,7 @@
     parts.push('<div class="din-field__label">Тип корпуса</div>');
     parts.push('<div class="din-tree">');
     parts.push(`<label class="din-tree-leaf din-tree-leaf--auto">
-      <input type="radio" name="din-branch" value="auto"${state.input.branch === 'auto' ? ' checked' : ''}>
+      <input type="radio" class="din-choice" name="din-branch" value="auto"${state.input.branch === 'auto' ? ' checked' : ''}>
       <span>Авто (подобрать подходящие)</span>
     </label>`);
     for (const node of (state.data.enclosureTree || [])) parts.push(optionsTree(node));
@@ -385,7 +387,7 @@
         <div class="din-card__note">Корпуса стыкуются по горизонтали и вертикали.</div>
         <div class="din-connector">
           <label class="din-connector__check">
-            <input type="checkbox" id="dinConnectorChk"${state.connectorChecked ? ' checked' : ''}>
+            <input type="checkbox" class="din-choice" id="dinConnectorChk"${state.connectorChecked ? ' checked' : ''}>
             <span>Добавить: ${esc(canonicalName(c.article, c.name))} (${esc(c.article)})</span>
           </label>
           <select id="dinConnectorQty" aria-label="Количество коннекторов"${state.connectorChecked ? '' : ' disabled'}>
@@ -419,7 +421,10 @@
         </div>`);
       }
       parts.push('</div>');
+      parts.push('<div class="din-bom-actions">');
+      parts.push('<button type="button" id="dinCopyBtn" class="btn din-copy-btn">Скопировать</button>');
       parts.push(`<button type="button" id="dinAddBtn" class="btn din-add-btn">${state.shieldAdded ? 'Обновить в выборе' : 'Добавить в выбор'}</button>`);
+      parts.push('</div>');
       parts.push('</div>');
     }
 
@@ -568,6 +573,13 @@
   function onMountClick(e) {
     const target = e.target;
     if (!target || !target.closest) return;
+    if (target.closest('#dinCopyBtn')) {
+      const items = state.ctx && state.ctx.generated ? state.ctx.generated : [];
+      if (items.length && window.CopyMode && typeof window.CopyMode.copyWithShield === 'function') {
+        window.CopyMode.copyWithShield(items);
+      }
+      return;
+    }
     if (target.closest('#dinAddBtn')) {
       state.shieldAdded = true;
       refresh();
@@ -593,6 +605,7 @@
       state.shieldAdded = false;
       state.connectorChecked = false;
       state.connectorQty = 1;
+      state.openTreeGroups.clear();
       state.ctx = null;
       syncButton();
       render();
@@ -604,6 +617,7 @@
       state.shieldAdded = false;
       state.connectorChecked = false;
       state.connectorQty = 1;
+      state.openTreeGroups.clear();
       if (state.loaded) refresh({ renderUi: state.open });
       else if (state.open) render();
       return;
@@ -627,6 +641,14 @@
     toggleBtn.addEventListener('click', onToggleClick);
     mount.addEventListener('change', onMountChange);
     mount.addEventListener('click', onMountClick);
+    mount.addEventListener('toggle', (e) => {
+      const t = e.target;
+      if (!t || !t.classList || !t.classList.contains('din-tree-group')) return;
+      const id = t.getAttribute('data-tree-id');
+      if (!id) return;
+      if (t.open) state.openTreeGroups.add(id);
+      else state.openTreeGroups.delete(id);
+    }, true);
     document.addEventListener('copy:changed', onCopyChanged);
   }
 

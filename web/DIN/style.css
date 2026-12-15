@@ -793,3 +793,64 @@ html[data-theme='light'] .din-alert--warning {
     font-size: 12px;
   }
 }
+
+/* Наши чекбоксы/радио — как в настройках основного приложения */
+.din-choice {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid var(--din-border);
+  background-color: var(--din-input-bg);
+  cursor: pointer;
+  position: relative;
+  box-shadow: none;
+  vertical-align: middle;
+}
+
+.din-choice[type='radio'] {
+  border-radius: 50%;
+}
+
+.din-choice:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.din-choice[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.din-choice[type='radio']:checked::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.din-choice:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+html[data-theme='dark'] .din-choice {
+  background-color: #0f1115;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme='dark'] .din-choice:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
