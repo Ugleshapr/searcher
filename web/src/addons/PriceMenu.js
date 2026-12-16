@@ -35,6 +35,8 @@ export class PriceMenu {
     this._tooltipHost = null;
     this._tooltipInstance = null;
     this._initialized = false;
+    this.activeKeys = [];
+    this.completedKeys = new Set();
   }
 
   init() {
@@ -96,16 +98,45 @@ export class PriceMenu {
         </div>
         ${WAREHOUSES.map((w, i) => `
           <div class="avail-row" data-wh="${escapeHTML(w.key)}">
-            <input class="avail-qty"
-                   type="number"
-                   inputmode="numeric"
-                   min="0"
-                   max="9999"
-                   step="1"
-                   placeholder="0"
-                   aria-label="Количество для склада ${escapeHTML(w.label)}"
-                   data-wh-index="${i}">
-            <span class="avail-wh">${escapeHTML(w.label)}</span>
+            <div class="avail-qty-wrap">
+              <input class="avail-qty"
+                     type="number"
+                     inputmode="numeric"
+                     min="0"
+                     max="9999"
+                     step="1"
+                     placeholder="0"
+                     aria-label="Количество для склада ${escapeHTML(w.label)}"
+                     data-wh-index="${i}">
+              <span class="avail-qty-steps">
+                <button type="button"
+                        class="avail-qty-step"
+                        data-qty-step="1"
+                        data-wh-index="${i}"
+                        tabindex="-1"
+                        title="Увеличить"
+                        aria-label="Увеличить количество для склада ${escapeHTML(w.label)}">
+                  <svg viewBox="0 0 10 10" aria-hidden="true">
+                    <path d="M2 6.2 5 3.2l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <button type="button"
+                        class="avail-qty-step"
+                        data-qty-step="-1"
+                        data-wh-index="${i}"
+                        tabindex="-1"
+                        title="Уменьшить"
+                        aria-label="Уменьшить количество для склада ${escapeHTML(w.label)}">
+                  <svg viewBox="0 0 10 10" aria-hidden="true">
+                    <path d="M2 3.8 5 6.8l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <button type="button"
+                    class="avail-wh"
+                    data-wh-click="${i}"
+                    title="Уточнить срок по складу ${escapeHTML(w.label)}">${escapeHTML(w.label)}</button>
             <span class="avail-stock" data-stock="${i}">0 шт</span>
             <span class="avail-term" data-term="${i}"></span>
           </div>
@@ -127,12 +158,26 @@ export class PriceMenu {
     this.ledsEl = panel.querySelector('.avail-leds');
     this.btnEl = panel.querySelector('.avail-calc-btn');
     this.inputs = Array.from(panel.querySelectorAll('.avail-qty'));
+    this.qtyStepBtns = Array.from(panel.querySelectorAll('.avail-qty-step'));
+    this.whBtns = Array.from(panel.querySelectorAll('[data-wh-click]'));
     this.stockEls = Array.from(panel.querySelectorAll('[data-stock]'));
     this.termEls = Array.from(panel.querySelectorAll('[data-term]'));
     this.ledEls = Array.from(panel.querySelectorAll('.avail-led'));
 
     this.inputs.forEach(input => {
       input.addEventListener('input', () => this._onInputChange());
+    });
+    this.qtyStepBtns.forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        this._stepQty(Number(btn.dataset.whIndex), Number(btn.dataset.qtyStep));
+      });
+    });
+    this.whBtns.forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        this._onWarehouseClick(Number(btn.dataset.whClick));
+      });
     });
     this.btnEl.addEventListener('click', () => this._onCalculate());
 
@@ -168,6 +213,8 @@ export class PriceMenu {
     this.buttonMode = 'idle';
     this.termsVisible = false;
     this.results = new Map();
+    this.activeKeys = [];
+    this.completedKeys = new Set();
 
     this.inputs.forEach(input => {
       input.value = '';
@@ -209,6 +256,8 @@ export class PriceMenu {
     this.buttonMode = 'idle';
     this.termsVisible = false;
     this.results = new Map();
+    this.activeKeys = [];
+    this.completedKeys = new Set();
     this.panel.hidden = true;
     this.panel.classList.remove('show-terms');
 
@@ -290,6 +339,34 @@ export class PriceMenu {
     this.inputs.forEach(input => {
       input.disabled = disableInputs;
     });
+    this.qtyStepBtns.forEach(btn => {
+      btn.disabled = disableInputs;
+    });
+  }
+
+  _stepQty(index, delta) {
+    if (!this.isOpen || this.loading) return;
+    const input = this.inputs[index];
+    if (!input) return;
+    const current = parseInt(String(input.value ?? '').trim(), 10);
+    const base = Number.isFinite(current) && current > 0 ? current : 0;
+    const next = Math.max(0, Math.min(9999, base + delta));
+    input.value = next > 0 ? String(next) : '';
+    this._onInputChange();
+  }
+
+  _onWarehouseClick(index) {
+    if (!this.isOpen || this.loading) return;
+    const warehouse = WAREHOUSES[index];
+    const input = this.inputs[index];
+    if (!warehouse || !input) return;
+    const qty = parseInt(String(input.value ?? '').trim(), 10);
+    if (!Number.isFinite(qty) || qty <= 0) return;
+    this._startSearch(
+      { [warehouse.key]: Math.min(qty, 9999) },
+      [warehouse.key],
+      { preserveResults: true }
+    );
   }
 
   _setLedStates(states) {
@@ -350,6 +427,8 @@ export class PriceMenu {
       }
       this.buttonMode = 'idle';
       this.results = new Map();
+      this.activeKeys = [];
+      this.completedKeys = new Set();
       this._hideTerms();
       this._setLedStates(WAREHOUSES.map(() => 'inactive'));
     }
@@ -373,9 +452,20 @@ export class PriceMenu {
       .map(w => w.key);
     if (!selectedKeys.length) return;
 
+    this._startSearch(quantities, selectedKeys, { preserveResults: false });
+  }
+
+  _startSearch(quantities, selectedKeys, { preserveResults = false } = {}) {
+    if (!this.isOpen || this.loading || !selectedKeys.length) return;
+
     this._abortPending();
-    this.results = new Map();
-    this._hideTerms();
+    this.activeKeys = selectedKeys.slice();
+    this.completedKeys = new Set();
+
+    if (!preserveResults) {
+      this.results = new Map();
+      this._hideTerms();
+    }
 
     const productId = normalizeProductId(this.article);
     if (!productId) {
@@ -409,10 +499,13 @@ export class PriceMenu {
         if (!this.isOpen || !this.loading || controller.signal.aborted) return;
 
         entries.forEach(({ key, result }) => {
-          if (result) this.results.set(key, result);
+          if (result) {
+            this.results.set(key, result);
+            this.completedKeys.add(key);
+          }
         });
         selectedKeys.forEach(key => {
-          if (!this.results.has(key)) {
+          if (!this.completedKeys.has(key)) {
             this.results.set(key, { state: 'error', message: 'Ошибка запроса' });
           }
         });
@@ -463,12 +556,9 @@ export class PriceMenu {
           controller.abort();
         } catch (_) {}
       }
-      const quantities = this._readQuantities();
-      const selectedKeys = WAREHOUSES
-        .filter(w => Number(quantities[w.key]) > 0)
-        .map(w => w.key);
+      const selectedKeys = this.activeKeys || [];
       selectedKeys.forEach(key => {
-        if (!this.results.has(key)) {
+        if (!this.completedKeys.has(key)) {
           this.results.set(key, {
             state: 'error',
             message: 'Превышено время ожидания',
