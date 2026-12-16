@@ -379,6 +379,7 @@ impl SearchEngine {
                 docs: it.docs.clone(),
                 features: it.features.clone(),
                 quantity: it.quantity,
+                stock: it.stock,
                 score: *sc,
             })
             .collect();
@@ -402,6 +403,7 @@ impl SearchEngine {
                         docs: it.docs.clone(),
                         features: it.features.clone(),
                         quantity: it.quantity,
+                        stock: it.stock,
                         score: 10000,
                     });
                 }
@@ -634,6 +636,7 @@ mod tests {
             features: "".to_string(),
             quantity: 10,
             amp: None,
+            stock: [10, 0, 0, 0],
         }
     }
 

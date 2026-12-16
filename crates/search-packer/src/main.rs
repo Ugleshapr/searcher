@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use search_core::engine::extract_amp_from_str;
-use search_core::model::Item;
+use search_core::model::{Item, BASE_FORMAT_MAGIC, STOCK_WAREHOUSES};
 use search_core::normalizer::{canon_keep_delims, normalize_for_fuzzy_search};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Write};
@@ -52,7 +52,25 @@ fn main() -> Result<()> {
         let docs = record.get(3).unwrap_or("").trim().to_string();
         let features = record.get(4).unwrap_or("").trim().to_string();
         let qty_str = record.get(5).unwrap_or("0").trim();
-        let quantity = qty_str.parse::<u32>().unwrap_or(0);
+        let qty_parsed = qty_str.parse::<u32>().unwrap_or(0);
+
+        let has_stock_cols = record.get(6).is_some();
+        let mut stock = [0u32; STOCK_WAREHOUSES];
+        if has_stock_cols {
+            for i in 0..STOCK_WAREHOUSES {
+                let s = record.get(6 + i).unwrap_or("0").trim();
+                stock[i] = s.parse::<u32>().unwrap_or(0);
+            }
+        } else {
+            // Совместимость со старым base.csv без колонок складов:
+            // единственный остаток исторически был по Москве.
+            stock[0] = qty_parsed;
+        }
+        let quantity = if has_stock_cols {
+            stock.iter().sum()
+        } else {
+            qty_parsed
+        };
 
         let name_norm = normalize_for_fuzzy_search(&name);
         let article_norm = normalize_for_fuzzy_search(&article);
@@ -72,6 +90,7 @@ fn main() -> Result<()> {
             features,
             quantity,
             amp,
+            stock,
         });
 
         count += 1;
@@ -79,9 +98,12 @@ fn main() -> Result<()> {
 
     println!("[✓] Прочитано строк: {}", count);
 
-    // 1. Сериализация в Bincode
+    // 1. Сериализация в Bincode (с magic-заголовком формата)
     println!("[*] Сериализация в Bincode -> {}", output_bin.display());
-    let encoded = bincode::serialize(&items)?;
+    let payload = bincode::serialize(&items)?;
+    let mut encoded = Vec::with_capacity(BASE_FORMAT_MAGIC.len() + payload.len());
+    encoded.extend_from_slice(BASE_FORMAT_MAGIC);
+    encoded.extend_from_slice(&payload);
     let raw_size = encoded.len();
     {
         let mut out = BufWriter::new(File::create(&output_bin)?);
