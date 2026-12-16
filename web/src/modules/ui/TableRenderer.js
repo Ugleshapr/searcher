@@ -1,4 +1,5 @@
-import { escapeHTML, pluralRu } from '../utils/helpers.js';
+import { escapeHTML } from '../utils/helpers.js';
+import { WAREHOUSES, getItemStock } from '../utils/warehouses.js';
 
 export class TableRenderer {
   constructor(normalizer) {
@@ -116,46 +117,54 @@ export class TableRenderer {
       return `<span class="price-tag is-withdrawn" title="${escapeHTML(hint)}">Выведен</span>`;
     }
 
-    const q = item.__qty || 0;
-    const inStock = q > 0;
+    const stock = getItemStock(item);
+    const total = stock.reduce((sum, qty) => sum + qty, 0);
+    const moscowInStock = (stock[0] || 0) > 0;
+    const regionalInStock = stock.slice(1).some(qty => qty > 0);
 
-    const hint = inStock
-      ? `В наличии ${q} ${pluralRu(q)}`
-      : 'Нет в наличии';
+    const hintHtml = this._buildStockHintHtml(stock, total);
+    const hintPlain = this._buildStockHintPlain(stock, total);
 
     const priceText = item.__price;
-    const priceClass = inStock ? 'is-stock' : 'is-empty';
-
-    const dropdownId = `dd-${Math.random().toString(36).substring(2, 9)}`;
+    const priceClass = moscowInStock
+      ? 'is-stock'
+      : regionalInStock
+        ? 'is-stock-region'
+        : 'is-empty';
 
     return `
-      <div class="dropdown"
+      <div class="price-tooltip"
            ${window.bootstrap ? 'data-bs-toggle="tooltip"' : ''}
-           ${window.bootstrap ? 'data-bs-title="' + escapeHTML(hint) + '"' : 'title="' + escapeHTML(hint) + '"'}>
+           ${window.bootstrap ? 'data-bs-html="true" data-bs-title="' + escapeHTML(hintHtml) + '"' : 'title="' + escapeHTML(hintPlain) + '"'}>
         <span class="price-tag ${priceClass}"
               role="button"
-              data-bs-toggle="dropdown"
-              data-bs-target="#${dropdownId}"
-              data-bs-auto-close="true"
+              tabindex="0"
+              data-price-menu="1"
+              data-article="${escapeHTML(item['Артикул'] || '')}"
+              aria-haspopup="dialog"
               aria-expanded="false"
-              aria-label="${escapeHTML(hint)}">
+              aria-label="${escapeHTML(hintPlain)}">
           ${priceText}
         </span>
-        <div class="dropdown-menu price-menu" id="${dropdownId}">
-          <div class="price-menu-content">
-            <input type="number" class="price-menu-input" value="1" min="1" max="9999">
-            <span class="price-menu-arrow">→</span>
-            <div class="price-menu-placeholder"></div>
-            <button type="button" class="price-menu-btn" title="Поиск">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
       </div>
     `;
+  }
+
+  _buildStockHintHtml(stock, total) {
+    const head = total > 0 ? 'В наличии' : 'Нет в наличии';
+    const rows = WAREHOUSES.map((w, i) => {
+      const qty = stock[i] || 0;
+      return `<div class="price-tt-row"><span>${escapeHTML(w.label)}</span><span>${qty} шт</span></div>`;
+    }).join('');
+    return `<div class="price-tt"><div class="price-tt-head">${head}</div>${rows}</div>`;
+  }
+
+  _buildStockHintPlain(stock, total) {
+    const lines = [total > 0 ? 'В наличии' : 'Нет в наличии'];
+    WAREHOUSES.forEach((w, i) => {
+      lines.push(`${w.label}: ${stock[i] || 0} шт`);
+    });
+    return lines.join('\n');
   }
 
   getFeatHint(hintId) {
@@ -353,30 +362,19 @@ export class TableRenderer {
     // Мини-подсказки создаются по клику в app.js (лениво), чтобы
     // не держать до 200 Bootstrap Popover'ов на каждый рендер.
 
-    // Тултипы для цен (теперь на .dropdown обертке)
+    // Тултипы наличия по цене (разбивка по всем складам)
     document
-      .querySelectorAll('.dropdown[data-bs-toggle="tooltip"]')
+      .querySelectorAll('.price-tooltip[data-bs-toggle="tooltip"]')
       .forEach(el => {
         const t = window.bootstrap.Tooltip.getInstance(el);
         if (t) t.dispose();
 
-        const tt = new window.bootstrap.Tooltip(el, {
-          html: false,
+        new window.bootstrap.Tooltip(el, {
+          html: true,
           placement: 'top',
           trigger: 'hover',
+          container: 'body',
         });
-
-        // Отключаем тултип при открытии dropdown внутри
-        const btn = el.querySelector('[data-bs-toggle="dropdown"]');
-        if (btn) {
-          btn.addEventListener('show.bs.dropdown', () => {
-            tt.disable();
-            tt.hide();
-          });
-          btn.addEventListener('hidden.bs.dropdown', () => {
-            tt.enable();
-          });
-        }
       });
 
     // Глобальные хендлеры ТОЛЬКО для поповеров .feat-info

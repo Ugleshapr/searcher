@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-import sys, re, ssl, shutil
+import sys, re, ssl, shutil, json
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
@@ -18,7 +18,7 @@ from doc_filter import is_wanted_doc
 
 # ──────────────────────────────────────────────────────────────────────────────
 SOURCE_URL = "https://files.keaz.ru/ftp/keaz.xls?1755595229"
-YML_URL   = "https://files.keaz.ru/uploads/products-electro-msk.yml"
+WAREHOUSES_FILE = "warehouses.json"
 SHEET      = 0                             # номер/имя листа (0 — первый)
 TMP_NAME   = "_source_download"            # базовое имя временного файла
 # Если products-файл называется иначе — можно переопределить; иначе ищется автоматически
@@ -294,65 +294,104 @@ def _parse_qty_or_zero(s: str) -> int:
     # только целые неотрицательные числа; всё остальное -> 0
     return int(s) if re.fullmatch(r"\d+", s) else 0
 
+def load_warehouses(script_dir: Path) -> list[dict]:
+    """Читает упорядоченный список складов из automation/warehouses.json."""
+    path = script_dir / WAREHOUSES_FILE
+    if not path.exists():
+        raise RuntimeError(f"Не найден конфиг складов: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list) or not data:
+        raise RuntimeError(f"Пустой или некорректный конфиг складов: {path}")
+    for w in data:
+        for key in ("key", "label", "yml_url"):
+            if not str(w.get(key, "")).strip():
+                raise RuntimeError(f"В warehouses.json не заполнено поле '{key}': {w}")
+    return data
+
+
 def parse_yml_quantities(yml_path: Path) -> dict:
     """
-    Читает YML (Yandex Market XML) и строит карту: очищенный vendorCode -> quantity (int >=0).
+    Читает YML Yandex Market XML и строит карту: очищенный vendorCode -> quantity (int >=0).
     Ищем <offer> / <vendorCode> и <param name="quantity">...</param>.
+    Ошибки парсинга пробрасываются наверх, чтобы пайплайн не записал нули.
     """
     import xml.etree.ElementTree as ET
     qmap: dict[str, int] = {}
-    try:
-        # iterparse экономичнее по памяти
-        for event, elem in ET.iterparse(str(yml_path), events=("end",)):
-            tag = elem.tag.rsplit('}', 1)[-1]  # срез namespace, если есть
-            if tag == "offer":
-                art, qty = None, 0
-                for child in list(elem):
-                    ctag = child.tag.rsplit('}', 1)[-1]
-                    if ctag == "vendorCode" and art is None:
-                        art = clean_article(child.text)
-                    elif ctag == "param" and (child.attrib.get("name", "").strip().lower() == "quantity"):
-                        qty = _parse_qty_or_zero(child.text)
-                if art:
-                    qmap[art] = qty if qty > 0 else 0
-                elem.clear()
-    except Exception as e:
-        print(f"[!] Не удалось распарсить YML: {e}")
-        return {}
+    for _event, elem in ET.iterparse(str(yml_path), events=("end",)):
+        tag = elem.tag.rsplit('}', 1)[-1]  # срез namespace, если есть
+        if tag == "offer":
+            art, qty = None, 0
+            for child in list(elem):
+                ctag = child.tag.rsplit('}', 1)[-1]
+                if ctag == "vendorCode" and art is None:
+                    art = clean_article(child.text)
+                elif ctag == "param" and (child.attrib.get("name", "").strip().lower() == "quantity"):
+                    qty = _parse_qty_or_zero(child.text)
+            if art:
+                qmap[art] = qty if qty > 0 else 0
+            elem.clear()
     print(f"[i] Из YML считано количеств: {len(qmap)}")
     return qmap
 
-def attach_quantity_from_yml(base_df: pd.DataFrame, script_dir: Path) -> pd.DataFrame:
-    """
-    Скачивает YML, строит карту артикул -> количество, добавляет 6-й столбец «Количество».
-    Если YML недоступен/ошибка/нет совпадений — везде 0.
-    """
-    # мягкая попытка скачать YML: не валим весь процесс, если не получилось
-    try:
-        yml_path = download_to_script_dir(YML_URL)
-    except SystemExit:
-        print("[i] Не удалось скачать YML — «Количество» будет заполнено нулями.")
-        yml_path = None
 
-    qmap = {}
-    if yml_path and yml_path.exists():
+def attach_quantities_from_yml(base_df: pd.DataFrame, script_dir: Path) -> pd.DataFrame:
+    """
+    Скачивает YML по каждому складу из warehouses.json, строит карты
+    артикул -> количество, добавляет:
+      - 6-й столбец «Количество» (сумма по всем складам),
+      - столбцы «Остаток_<Название>» по каждому складу.
+    Любая ошибка загрузки/парсинга YML — фатальная: не обнуляем остатки молча.
+    """
+    warehouses = load_warehouses(script_dir)
+    qmaps: list[dict] = []
+
+    for w in warehouses:
+        url = w["yml_url"]
+        label = w["label"]
+        yml_path = None
         try:
+            yml_path = download_to_script_dir(url)
             qmap = parse_yml_quantities(yml_path)
+        except SystemExit as e:
+            raise RuntimeError(
+                f"Не удалось скачать YML для склада «{label}» ({url})"
+            ) from e
+        except Exception as e:
+            raise RuntimeError(
+                f"Не удалось обработать YML для склада «{label}» ({url}): {e}"
+            ) from e
         finally:
-            # удалить временный YML
-            try:
-                yml_path.unlink()
-                print(f"[i] Временный YML удалён: {yml_path.name}")
-            except FileNotFoundError:
-                pass
+            if yml_path is not None:
+                try:
+                    yml_path.unlink()
+                    print(f"[i] Временный YML удалён: {yml_path.name}")
+                except FileNotFoundError:
+                    pass
+
+        if not qmap:
+            raise RuntimeError(f"YML для склада «{label}» пуст: {url}")
+        qmaps.append(qmap)
+        print(
+            f"[i] Склад «{label}»: артикулов {len(qmap)}, "
+            f"с остатком >0 — {sum(1 for v in qmap.values() if v > 0)}"
+        )
 
     out = base_df.copy()
     arts = out["Артикул"].map(clean_article)
-    qty_series = arts.map(qmap).fillna(0).astype(int)
+    rows = []
+    for art in arts:
+        rows.append([int(qmap.get(art, 0) or 0) for qmap in qmaps])
 
+    totals = [sum(vals) for vals in rows]
     # вставляем именно 6-м столбцом (после «Характеристики»)
-    out.insert(5, "Количество", qty_series)
-    print(f"[i] Колонка «Количество»: >0 найдено для {int((qty_series > 0).sum())} позиций.")
+    out.insert(5, "Количество", totals)
+    for idx, w in enumerate(warehouses):
+        out[f"Остаток_{w['label']}"] = [vals[idx] for vals in rows]
+
+    print(
+        f"[i] Колонка «Количество» (сумма): >0 найдено для "
+        f"{sum(1 for t in totals if t > 0)} позиций."
+    )
     return out
 
 def _extract_last_url(text: str) -> str:
@@ -650,12 +689,13 @@ def main():
     # 5.2) Колонка 5: «Характеристики» из enriched.csv (если есть)
     base = attach_specs_from_enriched(base, script_dir)
 
-    # 5.3) Колонка 6: «Количество» из YML по vendorCode
-    base = attach_quantity_from_yml(base, script_dir)
+    # 5.3) Колонка 6: «Количество» и остатки по складам из YML по vendorCode
+    base = attach_quantities_from_yml(base, script_dir)
 
     # 6) Сохранение base.csv в ПАПКЕ СКРИПТА
     csv_path = script_dir / "base.csv"
-    base[["Наименование","Артикул","Цена","Документы","Характеристики","Количество"]]\
+    qty_cols = [c for c in base.columns if str(c).startswith("Остаток_")]
+    base[["Наименование","Артикул","Цена","Документы","Характеристики","Количество", *qty_cols]]\
         .to_csv(csv_path, index=False, sep=';', encoding='utf-8-sig')
     print(f"[✓] Готово: {len(base)} строк")
     print(f"[→] {csv_path}")
