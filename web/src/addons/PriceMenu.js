@@ -394,9 +394,8 @@ export class PriceMenu {
 
     this.loading = true;
     this.buttonMode = 'loading';
-    this._setLedStates(WAREHOUSES.map(w => (
-      quantities[w.key] > 0 ? 'cycling' : 'inactive'
-    )));
+    // Во время поиска «бегущий» светодиод проходит по всем четырём кружкам.
+    this._setLedStates(WAREHOUSES.map(() => 'cycling'));
     this._updateButtonState();
     this._position();
     this._startResetTimer();
