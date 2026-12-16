@@ -42,10 +42,20 @@ static RE_UZ: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)(^|[^A-Za-zА-Яа-яЁё0-9])у[зЗ](?=$|[^A-Za-zА-Яа-яЁё0-9])").unwrap()
 });
 
+static RE_PLATA_ALIAS: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)(^|[^A-Za-zА-Яа-яЁё0-9])плата(?=$|[^A-Za-zА-Яа-яЁё0-9])").unwrap()
+});
+
 pub fn apply_uz_aliases(s: &str) -> String {
     let s1 = RE_UXLZ.replace_all(s, "${1}ухл3");
     let s2 = RE_UZ.replace_all(&s1, "${1}у3");
     s2.to_string()
+}
+
+/// Синонимы пользовательских запросов: «плата» ищем как «панель».
+pub fn apply_search_aliases(s: &str) -> String {
+    let s1 = apply_uz_aliases(s);
+    RE_PLATA_ALIAS.replace_all(&s1, "${1}панель").to_string()
 }
 
 pub fn canon_keep_delims(text: &str) -> String {
@@ -121,6 +131,13 @@ pub fn swap_keyboard_layout(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_search_aliases() {
+        assert_eq!(apply_search_aliases("плата"), "панель");
+        assert_eq!(apply_search_aliases("Плата монтажная"), "панель монтажная");
+        assert_eq!(apply_search_aliases("платформа"), "платформа");
+    }
 
     #[test]
     fn test_swap_keyboard_layout() {

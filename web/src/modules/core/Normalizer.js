@@ -86,6 +86,15 @@ this.homoglyphCanon = new Map([
     return s;
   }
 
+  applySearchAliases(str = '') {
+    let s = this.applyUZAliases(str);
+    s = s.replace(
+      /(^|[^A-Za-zА-Яа-яЁё0-9])плата(?=$|[^A-Za-zА-Яа-яЁё0-9])/gi,
+      (_m, pre) => pre + 'панель'
+    );
+    return s;
+  }
+
   buildHomoglyphRegexToken(token) {
     let out = '';
     for (const raw of String(token)) {

@@ -1,6 +1,6 @@
-import { Normalizer } from './modules/core/Normalizer.js?v=V2.2.1';
+import { Normalizer } from './modules/core/Normalizer.js?v=V2.3.22';
 import { DataLoader } from './modules/core/DataLoader.js';
-import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.2.1';
+import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.3.22';
 import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.3.4';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
 import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.3.3';
