@@ -5157,3 +5157,413 @@ html[data-color-scheme="dark"] .theme-icon--moon {
   border-color: var(--color-primary);
   color: var(--color-primary);
 }
+
+/* ===================================================================
+      Multi-warehouse availability panel & stock colors
+   =================================================================== */
+
+.price-tooltip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.price-tag {
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-tag:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Осенний жёлтый: есть только на региональных складах */
+.price-tag.is-stock-region {
+  background: #fff4dd;
+  color: #8a5a12;
+  border-color: #f1dfc0;
+}
+
+.price-tt {
+  min-width: 132px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.price-tt-head {
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.price-tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.price-tt-row span:last-child {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.tooltip:has(.price-tt) .tooltip-inner {
+  max-width: 260px;
+}
+
+/* Панель наличия и сроков */
+.avail-popover {
+  position: fixed;
+  z-index: 3010;
+  width: 330px;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.16),
+    0 2px 8px rgba(0, 0, 0, 0.08);
+  color: #111215;
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  line-height: 1.35;
+  backdrop-filter: blur(24px) saturate(115%);
+  -webkit-backdrop-filter: blur(24px) saturate(115%);
+}
+
+.avail-popover[hidden] {
+  display: none;
+}
+
+.avail-popover__title {
+  padding: 2px 2px 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(17, 18, 21, 0.52);
+}
+
+.avail-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.avail-row {
+  display: grid;
+  grid-template-columns: 54px minmax(90px, 1fr) 64px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 2px;
+}
+
+.avail-popover.show-terms .avail-row {
+  grid-template-columns: 54px minmax(90px, 1fr) 64px 82px;
+}
+
+.avail-row--head {
+  margin-bottom: 2px;
+  padding: 0 2px 4px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  color: rgba(17, 18, 21, 0.45);
+  font-size: 10px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.avail-row--head span:nth-child(1) {
+  text-align: center;
+}
+
+.avail-row--head span:nth-child(3),
+.avail-row--head .avail-term {
+  text-align: right;
+}
+
+.avail-row[data-wh] {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.045);
+}
+
+.avail-row[data-wh]:last-child {
+  border-bottom: 0;
+}
+
+.avail-wh {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.avail-qty {
+  width: 100%;
+  height: 28px;
+  padding: 0 5px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.82);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+}
+
+.avail-qty:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.avail-qty:disabled {
+  opacity: 0.5;
+}
+
+.avail-qty::-webkit-outer-spin-button,
+.avail-qty::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.avail-qty {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.avail-stock {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.avail-stock.is-zero {
+  color: rgba(17, 18, 21, 0.45);
+}
+
+.avail-stock.is-positive {
+  color: #1f6f1f;
+  font-weight: 500;
+}
+
+.avail-term {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.avail-popover.show-terms .avail-term {
+  display: block;
+}
+
+.avail-term.is-success {
+  color: #1f6f1f;
+}
+
+.avail-term.is-warning {
+  color: #8a5a12;
+}
+
+.avail-term.is-error {
+  color: #b01f2f;
+}
+
+.avail-term.is-empty {
+  color: rgba(17, 18, 21, 0.35);
+}
+
+.avail-calc-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 36px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-btn-primary-text, #ffffff);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.avail-calc-btn:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.avail-calc-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.avail-calc-btn.is-loading,
+.avail-calc-btn.is-status {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.avail-leds {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 14px;
+}
+
+.avail-leds[hidden] {
+  display: none;
+}
+
+.avail-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--color-primary);
+  box-shadow: 0 0 8px currentColor;
+  transition:
+    color 0.25s ease,
+    opacity 0.25s ease;
+}
+
+.avail-led.is-inactive {
+  opacity: 0.25;
+  color: var(--color-text-secondary);
+}
+
+.avail-led.is-cycling {
+  animation: avail-led-cycle 2.4s linear infinite;
+}
+
+.avail-led:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.avail-led:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+.avail-led:nth-child(4) {
+  animation-delay: 0.54s;
+}
+
+.avail-led.is-success {
+  color: #58a366;
+}
+
+.avail-led.is-warning {
+  color: #e0a11a;
+}
+
+.avail-led.is-error {
+  color: #e52e2e;
+}
+
+@keyframes avail-led-cycle {
+  0% {
+    color: #58a366;
+  }
+  20% {
+    color: #3b82f6;
+  }
+  40% {
+    color: #ffd027;
+  }
+  60% {
+    color: #a78bfa;
+  }
+  80% {
+    color: #fb923c;
+  }
+  100% {
+    color: #58a366;
+  }
+}
+
+[data-theme="dark"] .price-tag.is-stock-region {
+  background: rgba(251, 146, 60, 0.16);
+  color: #f6c98a;
+  border-color: rgba(251, 146, 60, 0.32);
+}
+
+[data-theme="dark"] .avail-popover {
+  background: rgba(22, 24, 28, 0.86);
+  border-color: rgba(255, 255, 255, 0.1);
+  border-top-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .avail-popover__title {
+  color: rgba(255, 255, 255, 0.52);
+}
+
+[data-theme="dark"] .avail-row--head {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.4);
+}
+
+[data-theme="dark"] .avail-row[data-wh] {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .avail-qty {
+  background: #0f1115;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .avail-qty:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(88, 163, 102, 0.25);
+}
+
+[data-theme="dark"] .avail-stock.is-zero,
+[data-theme="dark"] .avail-term.is-empty {
+  color: rgba(255, 255, 255, 0.38);
+}
+
+[data-theme="dark"] .avail-stock.is-positive {
+  color: #a9e2b3;
+}
+
+[data-theme="dark"] .avail-term.is-success {
+  color: #a9e2b3;
+}
+
+[data-theme="dark"] .avail-term.is-warning {
+  color: #ffd58a;
+}
+
+[data-theme="dark"] .avail-term.is-error {
+  color: #ff9a9d;
+}
+
+[data-theme="dark"] .avail-calc-btn.is-loading,
+[data-theme="dark"] .avail-calc-btn.is-status {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avail-led.is-cycling {
+    animation: none;
+    opacity: 0.8;
+  }
+}

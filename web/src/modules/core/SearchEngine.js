@@ -10,7 +10,7 @@ export class SearchEngine {
     if (!query) return [];
 
     const relaxed = options.relaxed === true;
-    const qAliased = this.normalizer.applyUZAliases(query);
+    const qAliased = this.normalizer.applySearchAliases(query);
     const parts = qAliased
       .split(/[^a-zA-Zа-яА-ЯёЁ0-9/]+/)
       .filter(Boolean)
@@ -118,6 +118,12 @@ export class SearchEngine {
     const isFuseQuery = parts.some(p => p === 'пkt' || p === 'pkt' || p === 'пt' || p === 'pt' || p === 'пkh' || p === 'pkn');
     const userExplicitU1 = parts.some(p => p === 'y1' || p === 'у1');
     const fuseU3Bonus = this.rankRules?.bonuses?.fuseU3Bonus ?? 0;
+
+    const qLower = String(query || '').toLowerCase();
+    const isDoorFamily = qLower.includes('двер');
+    const hasOtherDoorType = ['обзор', 'стекл', 'двуствор', 'двухствор', 'секцион', 'полноразмер']
+      .some(w => qLower.includes(w));
+    const doorBoostAllowed = isDoorFamily && !hasOtherDoorType;
     
     for (const it of filtered) {
       it.__score = 0;
@@ -181,7 +187,7 @@ export class SearchEngine {
       }
 
       // Применение правил ранжирования
-      this._applyRankRules(it, { nd, raw: String(it['Наименование'] || ''), docs: it.__docs });
+      this._applyRankRules(it, { nd, raw: String(it['Наименование'] || ''), docs: it.__docs, doorBoostAllowed });
             // Близость номинала (320A / 315A)
       if (qAmp != null) {
         if (amp != null) {
@@ -289,6 +295,16 @@ export class SearchEngine {
 
     if (!docs || docs.length === 0) {
       it.__score += rr.penalties.noDocsPenalty;
+    }
+
+    // Запрос-категория дверей: глухая одностворчатая — самый ходовой вариант.
+    if (
+      ctx.doorBoostAllowed &&
+      raw.includes('дверь') &&
+      raw.includes('одностворчатая') &&
+      raw.includes('глухая')
+    ) {
+      it.__score += 500;
     }
   }
 

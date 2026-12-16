@@ -49,3 +49,33 @@ test('base model outranks single-letter motor variant', () => {
   assert.ok(res.length >= 2);
   assert.equal(res[0]['Артикул'], '307839');
 });
+
+test('door query prefers single-leaf blind door', () => {
+  const engine = new SearchEngine(norm, RANK_RULES);
+  const items = [
+    makeItem('Дверь секционная 150х400 мм OptiBox M', '400001'),
+    makeItem('Дверь обзорная со стеклом 1600х400 мм OptiBox M', '400002'),
+    makeItem('Дверь двустворчатая глухая 1800х600 мм IP55 OptiBox M', '400003'),
+    makeItem('Дверь одностворчатая глухая 1600х1000 мм IP55 OptiBox M', '400004'),
+  ];
+
+  const res = engine.search(items, 'дверь', { relaxed: false });
+  assert.equal(res.length, 4);
+  assert.equal(res[0]['Артикул'], '400004');
+
+  const glass = engine.search(items, 'дверь обзорная', { relaxed: false });
+  assert.equal(glass.length, 1);
+  assert.equal(glass[0]['Артикул'], '400002');
+});
+
+test('plata alias maps to panel', () => {
+  const engine = new SearchEngine(norm, RANK_RULES);
+  const items = [
+    makeItem('Панель монтажная В1800хШ400 мм OptiBox M', '500001'),
+    makeItem('Плата монтажная OptiBox Pro для корпуса 8 модулей', '500002'),
+  ];
+
+  const res = engine.search(items, 'плата', { relaxed: false });
+  assert.equal(res.length, 1);
+  assert.equal(res[0]['Артикул'], '500001');
+});

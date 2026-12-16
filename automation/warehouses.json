@@ -1,0 +1,26 @@
+[
+  {
+    "key": "msk",
+    "label": "Москва",
+    "yml_url": "https://files.keaz.ru/uploads/products-electro-msk.yml",
+    "api_id": 2
+  },
+  {
+    "key": "nsk",
+    "label": "Новосибирск",
+    "yml_url": "https://files.keaz.ru/uploads/products-electro-novosibirsk.yml",
+    "api_id": 146
+  },
+  {
+    "key": "ekb",
+    "label": "Екатеринбург",
+    "yml_url": "https://files.keaz.ru/uploads/products-electro-ekaterinburg_servis-et.yml",
+    "api_id": 313
+  },
+  {
+    "key": "smr",
+    "label": "Самара",
+    "yml_url": "https://files.keaz.ru/uploads/products-electro-samara.yml",
+    "api_id": 351
+  }
+]

@@ -1,5 +1,5 @@
 use crate::model::{Item, SearchResult, SearchResponse};
-use crate::normalizer::{apply_uz_aliases, normalize_for_fuzzy_search, swap_keyboard_layout};
+use crate::normalizer::{apply_search_aliases, normalize_for_fuzzy_search, swap_keyboard_layout};
 use crate::fuzzy::matches_in_item_delim;
 use once_cell::sync::Lazy;
 use fancy_regex::Regex;
@@ -18,6 +18,9 @@ static RE_FUSE_U3: Lazy<Regex> = Lazy::new(|| {
 
 /// Бонус исполнениям с катушкой 220–230 В в запросах-категориях контакторов.
 const CONTACTOR_COIL_BONUS: i32 = 500;
+
+/// Бонус глухой одностворчатой двери в запросах-категориях дверей.
+const DOOR_SINGLE_BLIND_BONUS: i32 = 500;
 
 pub fn extract_amp_from_str(s: &str) -> Option<u32> {
     if let Ok(Some(caps)) = RE_AMP_STR.captures(s) {
@@ -58,7 +61,7 @@ impl SearchEngine {
             return SearchResponse { total: 0, results: Vec::new(), all_articles: Vec::new() };
         }
 
-        let q_aliased = apply_uz_aliases(q_trimmed);
+        let q_aliased = apply_search_aliases(q_trimmed);
 
         // Токенизация: split(/[^a-zA-Zа-яА-ЯёЁ0-9/]+/)
         let raw_tokens: Vec<&str> = q_aliased
@@ -83,7 +86,7 @@ impl SearchEngine {
         // Вариант запроса в другой раскладке клавиатуры.
         // Нужен и smart-поиску, и правилам контакторных катушек ниже.
         let q_swapped = swap_keyboard_layout(q_trimmed);
-        let q_swapped_aliased = apply_uz_aliases(&q_swapped);
+        let q_swapped_aliased = apply_search_aliases(&q_swapped);
         let swapped_tokens: Vec<&str> = q_swapped_aliased
             .split(|c: char| !c.is_alphanumeric() && c != '/')
             .filter(|s| !s.is_empty())
@@ -108,6 +111,13 @@ impl SearchEngine {
             || swapped_parts.iter().any(|p| p == "km"))
             && !has_explicit_other_coil(&parts)
             && !has_explicit_other_coil(&swapped_parts);
+
+        // Для запросов-категорий дверей поднимаем глухие одностворчатые двери,
+        // если пользователь не указал явно другой тип двери.
+        let door_boost_allowed = (is_door_family_query(&q_lower)
+            || is_door_family_query(&q_swapped_lower))
+            && !has_explicit_other_door_type(&q_lower)
+            && !has_explicit_other_door_type(&q_swapped_lower);
 
         let has_letters = q_trimmed.chars().any(|c| c.is_alphabetic());
         let digit_count = q_trimmed.chars().filter(|c| c.is_ascii_digit()).count();
@@ -306,7 +316,7 @@ impl SearchEngine {
             }
 
             // Правила ранжирования (категории, слова, штрафы)
-            self.apply_rank_rules(it, score, coil_boost_allowed);
+            self.apply_rank_rules(it, score, coil_boost_allowed, door_boost_allowed);
 
             // Близость номинала (320A vs 315A)
             if let Some(qa) = q_amp {
@@ -369,6 +379,7 @@ impl SearchEngine {
                 docs: it.docs.clone(),
                 features: it.features.clone(),
                 quantity: it.quantity,
+                stock: it.stock,
                 score: *sc,
             })
             .collect();
@@ -392,6 +403,7 @@ impl SearchEngine {
                         docs: it.docs.clone(),
                         features: it.features.clone(),
                         quantity: it.quantity,
+                        stock: it.stock,
                         score: 10000,
                     });
                 }
@@ -477,7 +489,13 @@ impl SearchEngine {
         true
     }
 
-    fn apply_rank_rules(&self, it: &Item, score: &mut i32, coil_boost_allowed: bool) {
+    fn apply_rank_rules(
+        &self,
+        it: &Item,
+        score: &mut i32,
+        coil_boost_allowed: bool,
+        door_boost_allowed: bool,
+    ) {
         let raw_lower = it.name.to_lowercase();
         let nd_lower = &it.name_delim;
 
@@ -525,6 +543,15 @@ impl SearchEngine {
         {
             *score += CONTACTOR_COIL_BONUS;
         }
+
+        // Запрос-категория дверей: глухая одностворчатая — самый ходовой вариант.
+        if door_boost_allowed
+            && raw_lower.contains("дверь")
+            && raw_lower.contains("одностворчатая")
+            && raw_lower.contains("глухая")
+        {
+            *score += DOOR_SINGLE_BLIND_BONUS;
+        }
     }
 
     fn has_preferred_contactor_coil(&self, nd: &str) -> bool {
@@ -539,6 +566,24 @@ fn is_contactor_family_query(text: &str) -> bool {
         || text.contains("пм12")
         || text.contains("пмл")
         || text.contains("optistart")
+}
+
+fn is_door_family_query(text: &str) -> bool {
+    text.contains("двер")
+}
+
+/// В запросе явно указан другой тип двери (обзорная, двустворчатая, секционная и т.п.).
+fn has_explicit_other_door_type(text: &str) -> bool {
+    [
+        "обзор",
+        "стекл",
+        "двуствор",
+        "двухствор",
+        "секцион",
+        "полноразмер",
+    ]
+    .iter()
+    .any(|w| text.contains(w))
 }
 
 /// В запросе явно указана другая катушка (24 В, 380 В, A024 и т.п.).
@@ -591,6 +636,7 @@ mod tests {
             features: "".to_string(),
             quantity: 10,
             amp: None,
+            stock: [10, 0, 0, 0],
         }
     }
 
@@ -725,5 +771,40 @@ mod tests {
         let res = engine.search("пмл 380", 10, false);
         assert_eq!(res.total, 1);
         assert_eq!(res.results[0].article, "300002");
+    }
+
+    #[test]
+    fn test_door_query_prefers_single_leaf_blind_door() {
+        let items = vec![
+            create_test_item("Дверь секционная 150х400 мм OptiBox M", "400001"),
+            create_test_item("Дверь обзорная со стеклом 1600х400 мм OptiBox M", "400002"),
+            create_test_item("Дверь двустворчатая глухая 1800х600 мм IP55 OptiBox M", "400003"),
+            create_test_item(
+                "Дверь одностворчатая глухая 1600х1000 мм IP55 OptiBox M",
+                "400004",
+            ),
+        ];
+        let engine = SearchEngine::new(items);
+
+        let res = engine.search("дверь", 10, false);
+        assert_eq!(res.total, 4);
+        assert_eq!(res.results[0].article, "400004");
+
+        let glass = engine.search("дверь обзорная", 10, false);
+        assert_eq!(glass.total, 1);
+        assert_eq!(glass.results[0].article, "400002");
+    }
+
+    #[test]
+    fn test_plata_alias_maps_to_panel() {
+        let items = vec![
+            create_test_item("Панель монтажная В1800хШ400 мм OptiBox M", "500001"),
+            create_test_item("Плата монтажная OptiBox Pro для корпуса 8 модулей", "500002"),
+        ];
+        let engine = SearchEngine::new(items);
+
+        let res = engine.search("плата", 10, false);
+        assert_eq!(res.total, 1);
+        assert_eq!(res.results[0].article, "500001");
     }
 }

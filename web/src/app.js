@@ -1,11 +1,12 @@
-import { Normalizer } from './modules/core/Normalizer.js?v=V2.2.1';
+import { Normalizer } from './modules/core/Normalizer.js?v=V2.3.22';
 import { DataLoader } from './modules/core/DataLoader.js';
-import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.2.1';
-import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.3.4';
+import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.3.22';
+import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.4.0';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
 import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.3.3';
-import { AvailabilityService } from './addons/AvailabilityService.js';
-import { debounce, pluralRu } from './modules/utils/helpers.js';
+import { PriceMenu } from './addons/PriceMenu.js?v=V2.4.0';
+import { debounce } from './modules/utils/helpers.js';
+import { WAREHOUSES } from './modules/utils/warehouses.js';
 import { DbLoader } from './modules/utils/db_loader.js';
 import {
   RANK_RULES,
@@ -28,7 +29,10 @@ class PriceListSearchApp {
     this.dataLoader = new DataLoader(this.normalizer);
     this.searchEngine = new SearchEngine(this.normalizer, RANK_RULES);
     this.tableRenderer = new TableRenderer(this.normalizer);
-    this.availabilityService = new AvailabilityService();
+    this.priceMenu = new PriceMenu({
+      getItemByArticle: article => this._findItemByArticle(article),
+    });
+    this.priceMenu.init();
 
     // Состояние
     this.data = [];
@@ -90,14 +94,40 @@ class PriceListSearchApp {
     }
   }
 
+  _findItemByArticle(article) {
+    const key = String(article || '').trim();
+    if (!key) return null;
+    if (this.dataByArticle?.has(key)) return this.dataByArticle.get(key);
+    if (Array.isArray(this.filteredData)) {
+      const found = this.filteredData.find(
+        it => String(it?.['Артикул'] || '').trim() === key
+      );
+      if (found) return found;
+    }
+    if (Array.isArray(this.data)) {
+      return this.data.find(
+        it => String(it?.['Артикул'] || '').trim() === key
+      ) || null;
+    }
+    return null;
+  }
+
   _preprocessItem(item) {
+    const rawStock = Array.isArray(item.stock) ? item.stock : null;
+    const qty = Math.max(0, Number(item.quantity) || 0);
+    const stock = rawStock
+      ? WAREHOUSES.map((_, i) => Math.max(0, Number(rawStock[i]) || 0))
+      : WAREHOUSES.map((_, i) => (i === 0 ? qty : 0));
+    const stockTotal = stock.reduce((sum, value) => sum + value, 0);
+    const totalQty = stockTotal || qty;
+
     return {
       'Наименование': item.name,
       'Артикул': item.article,
       'Цена': item.price,
       'Документы': item.docs,
       'Характеристики': item.features,
-      'Количество': String(item.quantity || 0),
+      'Количество': String(totalQty),
       __name: item.name_norm || this.normalizer.normalizeForFuzzySearch(item.name || ''),
       __article: item.article_norm || this.normalizer.normalizeForFuzzySearch(item.article || ''),
       __name_delim: item.name_delim || this.normalizer.canonKeepDelims(item.name || ''),
@@ -105,7 +135,8 @@ class PriceListSearchApp {
       __price: this.dataLoader._formatPrice(item.price),
       __docs: this.dataLoader._parseDocs(item.docs),
       __featHtml: this.dataLoader._featuresToHtml(item.features),
-      __qty: item.quantity || 0,
+      __qty: totalQty,
+      __stock: stock,
       __qtyHint: null
     };
   }
@@ -254,7 +285,10 @@ class PriceListSearchApp {
     // 0. Ленивая подсказка характеристик (создаётся по клику)
     this._hideFeatHint();
 
-    // 1. Очищаем оторванные порталы dropdown (Документы, Аксессуары, Меню расчета цен)
+    // Панель наличия и сроков
+    this.priceMenu?.close();
+
+    // 1. Очищаем оторванные порталы dropdown (Документы, Аксессуары)
     document.querySelectorAll('.dropdown-menu[data-portal="1"]').forEach(m => m.remove());
 
     // 2. Закрываем активные Bootstrap dropdown
@@ -699,7 +733,7 @@ class PriceListSearchApp {
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         const hasOpenPopup = document.querySelector(
-          '.dropdown-menu.show, .dropdown-menu[data-portal="1"], .popover'
+          '.dropdown-menu.show, .dropdown-menu[data-portal="1"], .popover, .avail-popover:not([hidden])'
         );
         if (hasOpenPopup) {
           e.preventDefault();
@@ -745,7 +779,7 @@ class PriceListSearchApp {
     // Автоматическое закрытие всех всплывашек при клике мимо («в молоко»)
     document.addEventListener('pointerdown', e => {
       const inPopup = e.target.closest(
-        '.dropdown-menu, .popover, .docs-modal, .price-menu'
+        '.dropdown-menu, .popover, .docs-modal, .avail-popover'
       );
       const inTrigger = e.target.closest(
         '.docs-btn, .price-tag, .feat-info, [data-bs-toggle="dropdown"], [data-bs-toggle="popover"]'
@@ -809,175 +843,10 @@ class PriceListSearchApp {
       menu.removeAttribute('data-popper-placement');
       menu.removeAttribute('data-bs-popper');
 
-      if (
-        menu.classList.contains('docs-menu') ||
-        (menu.classList.contains('price-menu') && !menu._stopPropagatonAttached)
-      ) {
+      if (menu.classList.contains('docs-menu')) {
         menu.addEventListener('click', e => {
           e.stopPropagation();
         });
-        if (menu.classList.contains('price-menu')) {
-          menu._stopPropagatonAttached = true;
-        }
-      }
-
-      // Логика расчета сроков поставки (price-menu)
-      if (menu.classList.contains('price-menu') && !menu._logicAttached) {
-        menu._logicAttached = true;
-        const searchBtn = menu.querySelector('.price-menu-btn');
-        const input = menu.querySelector('.price-menu-input');
-        const placeholder = menu.querySelector('.price-menu-placeholder');
-        if (searchBtn && input && placeholder) {
-          // Предварительно захватываем артикул из строки таблицы
-          const row = dd.closest('tr');
-          const rawSku = row
-            ? row.dataset.sku || row.cells[1]?.textContent
-            : null;
-
-          searchBtn.addEventListener('click', async () => {
-            const qty = parseInt(input.value, 10) || 1;
-            let productId = (rawSku || '').toString().trim();
-
-            if (!productId) {
-              placeholder.textContent = 'Ошибка';
-              return;
-            }
-
-            // Форматирование артикула: только цифры, строго 6 знаков (дополнение нулями слева)
-            productId = productId.replace(/\D/g, '');
-            if (productId.length > 6) productId = productId.slice(0, 6);
-            productId = productId.padStart(6, '0');
-
-            placeholder.textContent = '';
-            placeholder.classList.add('is-loading');
-
-            try {
-              const periods =
-                await this.availabilityService.getAvailabilityPeriod(
-                  productId,
-                  qty
-                );
-
-              placeholder.classList.remove(
-                'is-success',
-                'is-warning',
-                'is-error',
-                'is-loading'
-              );
-              placeholder.removeAttribute('title');
-
-              const existingTooltip =
-                window.bootstrap?.Tooltip?.getInstance(placeholder);
-              if (existingTooltip) existingTooltip.dispose();
-
-              placeholder.onclick = null;
-              let copyText = '';
-
-              if (Array.isArray(periods) && periods.length > 0) {
-                const parseDays = val => {
-                  if (typeof val === 'number') return val;
-                  if (typeof val === 'string') {
-                    const m = val.match(/\d+/);
-                    return m ? parseInt(m[0], 10) : null;
-                  }
-                  return null;
-                };
-
-                const firstDays = parseDays(periods[0].days);
-                const isTextNotice = typeof periods[0].days === 'string' && firstDays === null;
-
-                if (isTextNotice) {
-                  // Ответ с длинным текстом (например, "Обратитесь в управление обслуживания покупателей")
-                  const rawMsg = String(periods[0].days).trim();
-                  placeholder.textContent = 'Уточняйте';
-                  placeholder.classList.add('is-warning');
-                  placeholder.setAttribute('title', rawMsg);
-                  if (window.bootstrap?.Tooltip) {
-                    new window.bootstrap.Tooltip(placeholder, {
-                      placement: 'top',
-                      trigger: 'hover',
-                      container: 'body',
-                    });
-                  }
-                  copyText = rawMsg;
-                } else if (periods.length === 1 && firstDays !== null) {
-                  const daysWord = pluralRu(firstDays, [
-                    'раб. день',
-                    'раб. дня',
-                    'раб. дней',
-                  ]);
-                  placeholder.textContent = `${firstDays} ${daysWord}`;
-                  placeholder.classList.add('is-success');
-                  copyText = placeholder.textContent;
-                } else {
-                  const numericPeriods = periods
-                    .map(p => ({ quantity: p.quantity, days: parseDays(p.days), rawDays: p.days }))
-                    .filter(p => p.days !== null);
-
-                  if (numericPeriods.length > 0) {
-                    const maxDays = Math.max(...numericPeriods.map(p => p.days));
-                    const daysWord = pluralRu(maxDays, [
-                      'раб. день',
-                      'раб. дня',
-                      'раб. дней',
-                    ]);
-                    placeholder.textContent = `${maxDays} ${daysWord}`;
-                    placeholder.classList.add('is-warning');
-
-                    const lines = periods.map(p => {
-                      const d = parseDays(p.days);
-                      if (d !== null) {
-                        const qWord = pluralRu(p.quantity, ['штука', 'штуки', 'штук']);
-                        const dWord = pluralRu(d, ['раб. день', 'раб. дня', 'раб. дней']);
-                        return `${p.quantity} ${qWord} — ${d} ${dWord}`;
-                      } else {
-                        return `${p.quantity} шт — ${p.days}`;
-                      }
-                    });
-
-                    const copyTextFormatted = lines.join('\n');
-                    const tooltipHtml = lines.join('<br>');
-
-                    placeholder.setAttribute('title', tooltipHtml);
-                    if (window.bootstrap?.Tooltip) {
-                      new window.bootstrap.Tooltip(placeholder, {
-                        placement: 'top',
-                        trigger: 'hover',
-                        container: 'body',
-                        html: true,
-                      });
-                    }
-                    copyText = copyTextFormatted;
-                  } else {
-                    const rawMsg = String(periods[0].days || 'Уточняйте').trim();
-                    placeholder.textContent = 'Уточняйте';
-                    placeholder.classList.add('is-warning');
-                    placeholder.setAttribute('title', rawMsg);
-                    copyText = rawMsg;
-                  }
-                }
-              } else {
-                placeholder.textContent = 'Нет срока';
-                placeholder.classList.add('is-error');
-              }
-
-              if (copyText) {
-                placeholder.onclick = e => {
-                  e.stopPropagation();
-                  navigator.clipboard.writeText(copyText).then(
-                    () => console.log('Текст скопирован: ', copyText),
-                    err => console.error('Не удалось скопировать: ', err)
-                  );
-                };
-              }
-            } catch (error) {
-              console.error('Availability fetch error:', error);
-              placeholder.textContent = 'Ошибка';
-            } finally {
-              placeholder.classList.remove('is-loading');
-            }
-          });
-        }
       }
 
       const place = () => {
@@ -1006,34 +875,6 @@ class PriceListSearchApp {
       };
 
       place(); // позиционируем один раз при открытии
-
-      // Для всех КРОМЕ .docs-menu оставляем динамическое позиционирование
-      if (!menu.classList.contains('docs-menu')) {
-        menu._reposition = place;
-
-        window.addEventListener('scroll', place, true);
-        window.addEventListener('resize', place);
-
-        const scroller = document.querySelector(
-          '#resultsSection .table-responsive'
-        );
-        if (scroller) {
-          const closeOnScroll = () => {
-            const btnEl = dd.querySelector('[data-bs-toggle="dropdown"]');
-            try {
-              const ddInst =
-                window.bootstrap?.Dropdown?.getOrCreateInstance(btnEl);
-              ddInst?.hide();
-            } catch {
-              menu.dispatchEvent(new Event('hide.bs.dropdown'));
-              menu.classList.remove('show');
-              dd.appendChild(menu);
-            }
-          };
-          scroller.addEventListener('scroll', closeOnScroll, { passive: true });
-          menu._closeOnScroll = closeOnScroll;
-        }
-      }
 
       // Ленивая загрузка содержимого документов
       if (menu.classList.contains('docs-menu') && !menu._enhanced) {
