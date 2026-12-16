@@ -4,7 +4,7 @@ import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.3.22';
 import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.4.0';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
 import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.3.3';
-import { PriceMenu } from './addons/PriceMenu.js?v=V2.4.0';
+import { PriceMenu } from './addons/PriceMenu.js?v=V2.4.1';
 import { debounce } from './modules/utils/helpers.js';
 import { WAREHOUSES } from './modules/utils/warehouses.js';
 import { DbLoader } from './modules/utils/db_loader.js';
