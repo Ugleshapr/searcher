@@ -41,9 +41,9 @@ PRODUCTS_PATH = "/catalog/products.list.json"
 
 
 class ApiClient:
-    def __init__(self, key: str, retries: int = 4, timeout: int = 40):
+    def __init__(self, key: str, retries: int = 6, timeout: int = 40):
         self.key = key
-        self.retries = retries
+        self.retries = max(retries, 6)
         self.timeout = timeout
 
     def post(self, path: str, body: dict) -> dict:
@@ -65,76 +65,89 @@ class ApiClient:
                     return json.loads(resp.read().decode("utf-8"))
             except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_err = exc
-                if isinstance(exc, urllib.error.HTTPError) and 400 <= exc.code < 500 and exc.code != 429:
-                    break
+                if isinstance(exc, urllib.error.HTTPError):
+                    if 400 <= exc.code < 500 and exc.code != 429:
+                        break
+                    if exc.code == 429:
+                        # Уважаем Retry-After, иначе ждём с нарастающей паузой.
+                        retry_after = exc.headers.get("Retry-After") if getattr(exc, "headers", None) else None
+                        try:
+                            pause = float(retry_after) if retry_after else 0.0
+                        except (TypeError, ValueError):
+                            pause = 0.0
+                        time.sleep(max(pause, 5.0 * (attempt + 2)))
+                        continue
                 time.sleep(0.7 * (attempt + 1))
         raise RuntimeError(f"API {path} failed: {last_err}")
 
 
 class TableParser(HTMLParser):
-    """Достаёт таблицы designation в виде ячеек, сохраняя переносы строк из <br>/<p>/<li>."""
+    """Собирает таблицы designation с учётом colspan/rowspan и вложенных таблиц."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.tables = []  # list[list[row[list[cell_text]]]]
-        self._depth = 0
-        self._table = None
-        self._row = None
-        self._cell = None
-        self._cell_parts = []
+        self.tables = []
+        self._ctxs = []
 
     def handle_starttag(self, tag, attrs):
         t = tag.lower()
+        a = dict(attrs)
         if t == "table":
-            if self._depth == 0:
-                self._table = []
-            self._depth += 1
+            self._ctxs.append({"table": [], "row": None, "cell": None})
             return
-        if self._depth != 1:
+        if not self._ctxs:
             return
+        ctx = self._ctxs[-1]
         if t == "tr":
-            self._row = []
-        elif t in ("td", "th") and self._row is not None:
-            self._cell = True
-            self._cell_parts = []
-        elif t == "br":
-            self._append("\n")
-        elif t in ("p", "div", "li"):
-            self._append("\n")
+            ctx["row"] = []
+        elif t in ("td", "th") and ctx["row"] is not None:
+            ctx["cell"] = {
+                "parts": [],
+                "colspan": _safe_int(a.get("colspan"), 1),
+                "rowspan": _safe_int(a.get("rowspan"), 1),
+                "tag": t,
+            }
+            ctx["row"].append(ctx["cell"])
+        elif t == "br" and ctx["cell"] is not None:
+            ctx["cell"]["parts"].append("\n")
+        elif t in ("p", "div", "li") and ctx["cell"] is not None:
+            ctx["cell"]["parts"].append("\n")
 
     def handle_startendtag(self, tag, attrs):
-        if tag.lower() == "br" and self._cell:
-            self._append("\n")
+        if tag.lower() == "br":
+            if self._ctxs and self._ctxs[-1]["cell"] is not None:
+                self._ctxs[-1]["cell"]["parts"].append("\n")
 
     def handle_endtag(self, tag):
         t = tag.lower()
+        if not self._ctxs:
+            return
+        ctx = self._ctxs[-1]
         if t == "table":
-            if self._depth == 1 and self._table is not None:
-                self.tables.append(self._table)
-                self._table = None
-            self._depth = max(0, self._depth - 1)
+            finished = self._ctxs.pop()
+            if finished["table"]:
+                self.tables.append(finished["table"])
             return
-        if self._depth != 1:
-            return
-        if t in ("td", "th") and self._cell and self._row is not None:
-            text = "".join(self._cell_parts)
-            self._row.append(text)
-            self._cell = None
-            self._cell_parts = []
-        elif t == "tr" and self._row is not None:
-            if any(c.strip() for c in self._row):
-                self._table.append(self._row)
-            self._row = None
-        elif t in ("p", "div", "li"):
-            self._append("\n")
+        if t in ("td", "th"):
+            ctx["cell"] = None
+        elif t == "tr":
+            if ctx["row"] is not None and ctx["row"]:
+                ctx["table"].append(ctx["row"])
+            ctx["row"] = None
+        elif t in ("p", "div", "li") and ctx["cell"] is not None:
+            ctx["cell"]["parts"].append("\n")
 
     def handle_data(self, data):
-        if self._cell:
-            self._cell_parts.append(data)
+        if self._ctxs and self._ctxs[-1]["cell"] is not None:
+            self._ctxs[-1]["cell"]["parts"].append(data)
 
-    def _append(self, s):
-        if self._cell:
-            self._cell_parts.append(s)
+
+def _safe_int(value, default=1):
+    try:
+        n = int(str(value).strip())
+        return n if n > 0 else default
+    except Exception:
+        return default
 
 
 def clean_line(s: str) -> str:
@@ -150,13 +163,15 @@ def cell_lines(text: str) -> list[str]:
     return lines
 
 
-def is_header_row(cells: list[list[str]]) -> bool:
-    if len(cells) != 2:
+def is_header_cells(cells: list[list[str]]) -> bool:
+    nonempty = [clean_line(" ".join(c)).lower().rstrip(":") for c in cells if c]
+    if not nonempty:
         return False
-    a = clean_line(" ".join(cells[0])).lower().rstrip(":")
-    b = clean_line(" ".join(cells[1])).lower().rstrip(":")
-    if a in ("часть наименования", "часть обозначения", "обозначение", "параметр", "наименование"):
-        return b in ("расшифровка", "значение", "описание")
+    first = nonempty[0]
+    if first in ("часть наименования", "часть обозначения", "обозначение", "параметр", "наименование"):
+        return any(x in ("расшифровка", "значение", "описание") for x in nonempty[1:])
+    if first in ("параметр", "наименование", "характеристика") and len(nonempty) >= 2 and nonempty[1] in ("значение", "расшифровка"):
+        return True
     return False
 
 
@@ -170,10 +185,11 @@ def parse_option_code(line: str):
     m = re.match(r"^[-–—]\s*(.+)$", s)
     rest = m.group(1).strip() if m else s
 
-    # код - описание / код – описание
-    m = re.match(r"^(.+?)\s+[-–—]\s+(.+)$", rest)
+    # код - описание / код – описание / код: описание
+    rest_no_quotes = rest.lstrip('"\'«')
+    m = re.match(r"^(.+?)\s*[-–—:]\s+(.+)$", rest_no_quotes)
     if m:
-        code = m.group(1).strip()
+        code = m.group(1).strip().strip('"\'«»')
         if len(code) <= 24 and (code.isupper() or any(ch.isdigit() for ch in code)):
             return code
         return None
@@ -181,7 +197,7 @@ def parse_option_code(line: str):
     # без разделителя: "- 10", "2 (ЧК)", "У3"
     m = re.match(r"^([^\s]+)(?:\s+\(.*\))?$", rest)
     if m:
-        code = m.group(1).strip()
+        code = m.group(1).strip().strip('"\'«»')
         if (
             len(code) <= 16
             and (code.isupper() or any(ch.isdigit() for ch in code))
@@ -191,62 +207,355 @@ def parse_option_code(line: str):
     return None
 
 
-def split_table_cells(raw_table):
-    rows = []
-    for row in raw_table:
-        cells = [cell_lines(c) for c in row]
-        if not any(cells):
+def _cell_text_lines(cell) -> list[str]:
+    if not cell:
+        return []
+    return cell_lines("".join(cell.get("parts") or []))
+
+
+def expand_table(raw_rows):
+    """Раскрывает rowspan/colspan в прямоугольную сетку. Возвращает (rows, max_cols, full_width_rows)."""
+    grid = []  # list[list[cell]]
+    spans = {}  # col -> (rows_left_after_current, cell)
+    max_cols = 0
+    full_rows = []
+
+    for row in raw_rows:
+        row_cells = []
+        full = len(row) == 1 and _safe_int(row[0].get("colspan"), 1) >= 2
+        # заполняем активные rowspan-ячейки
+        active_cols = set(spans.keys())
+        cells_by_col = {}
+        for col, (left, cell) in list(spans.items()):
+            cells_by_col[col] = cell
+            if left <= 1:
+                spans.pop(col, None)
+            else:
+                spans[col] = (left - 1, cell)
+        cur_col = 0
+        for cell in row:
+            while cur_col in cells_by_col:
+                cur_col += 1
+            cs = cell["colspan"]
+            rs = cell["rowspan"]
+            for k in range(cs):
+                col = cur_col + k
+                cells_by_col[col] = cell if k == 0 else {"parts": [], "colspan": 1, "rowspan": 1, "tag": cell.get("tag")}
+            if rs > 1:
+                for k in range(cs):
+                    spans[cur_col + k] = (rs - 1, cell if k == 0 else {"parts": [], "colspan": 1, "rowspan": 1, "tag": cell.get("tag")})
+            cur_col += cs
+        if full:
+            text = clean_line(" ".join(_cell_text_lines(row[0])))
+            if text:
+                full_rows.append(text)
             continue
-        rows.append(cells)
+        width = max([cur_col] + [c + 1 for c in cells_by_col.keys()])
+        max_cols = max(max_cols, width)
+        grid.append([cells_by_col.get(c, {"parts": []}) for c in range(width)])
+
+    # добиваем строки до max_cols пустыми ячейками
+    for r in grid:
+        while len(r) < max_cols:
+            r.append({"parts": []})
+    return grid, max_cols, full_rows
+
+
+def cell_lines_for_grid(cell):
+    return _cell_text_lines(cell)
+
+
+def _row_nonempty(cells):
+    return any(_cell_text_lines(c) for c in cells)
+
+
+def _trim_trailing_empty(cells):
+    end = len(cells)
+    while end > 0 and not _cell_text_lines(cells[end - 1]):
+        end -= 1
+    return cells[:end]
+
+
+class TextBlockParser(HTMLParser):
+    """Собирает <ol>/<ul>/<p> вне таблиц (для категорий без табличной структуры)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.table_depth = 0
+        self.blocks = []
+        self._current = None
+        self._list_stack = []
+        self._loose = []
+
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t == "table":
+            self.table_depth += 1
+            return
+        if self.table_depth > 0:
+            return
+        if t in ("ol", "ul"):
+            self._list_stack.append({"tag": t, "n": 0})
+            return
+        if t == "li":
+            info = {"lines": [], "kind": "li", "ordinal": None}
+            if self._list_stack:
+                top = self._list_stack[-1]
+                if top["tag"] == "ol":
+                    top["n"] += 1
+                    info["ordinal"] = top["n"]
+            self._current = info
+            return
+        if t == "p":
+            self._current = {"lines": [], "kind": "p"}
+            return
+        if t == "br":
+            if self._current is not None:
+                self._current["lines"].append("\n")
+            else:
+                self._loose.append("\n")
+            return
+        if t in ("div", "h1", "h2", "h3", "h4", "h5", "strong", "b") and self._current is not None:
+            if t in ("div", "h1", "h2", "h3", "h4", "h5"):
+                self._current["lines"].append("\n")
+
+    def handle_startendtag(self, tag, attrs):
+        if tag.lower() == "br" and self.table_depth == 0:
+            if self._current is not None:
+                self._current["lines"].append("\n")
+            else:
+                self._loose.append("\n")
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t == "table":
+            self.table_depth = max(0, self.table_depth - 1)
+            return
+        if self.table_depth > 0:
+            return
+        if t in ("ol", "ul"):
+            if self._list_stack:
+                self._list_stack.pop()
+            return
+        if t == "li" and self._current is not None and self._current.get("kind") == "li":
+            self._finish_current()
+        elif t == "p" and self._current is not None and self._current.get("kind") == "p":
+            self._finish_current()
+        elif t in ("div", "h1", "h2", "h3", "h4", "h5") and self._current is not None:
+            self._current["lines"].append("\n")
+
+    def handle_data(self, data):
+        if self.table_depth == 0:
+            if self._current is not None:
+                self._current["lines"].append(data)
+            else:
+                self._loose.append(data)
+
+    def _finish_current(self):
+        lines = cell_lines("".join(self._current.get("lines") or []))
+        block = {"lines": lines, "kind": self._current["kind"], "ordinal": self._current.get("ordinal")}
+        if lines:
+            self.blocks.append(block)
+        self._current = None
+
+
+def split_block_lines(lines):
+    """Разбивает строки на варианты по ';' и ':' (аккуратно, не ломая URL)."""
+    out = []
+    for line in lines:
+        parts = [p.strip() for p in re.split(r";", line) if p.strip()]
+        if not parts:
+            continue
+        expanded = []
+        for part in parts:
+            # "Описание: вариант" -> описание отдельной строкой, вариант отдельной
+            m = re.match(r"^([^:]{4,}):\s+(.+)$", part)
+            if m and "http" not in part.lower():
+                expanded.append(m.group(1).strip())
+                expanded.append(m.group(2).strip())
+            else:
+                expanded.append(part)
+        for x in expanded:
+            x = clean_line(x)
+            if x:
+                out.append(x)
+    return out
+
+
+def parse_text_blocks(html: str):
+    bp = TextBlockParser()
+    bp.feed(html or "")
+    blocks = list(bp.blocks)
+    if not blocks and bp._loose:
+        loose_lines = cell_lines("".join(bp._loose))
+        if loose_lines:
+            blocks.append({"lines": loose_lines, "kind": "p", "ordinal": None})
+    rows = []
+    for b in blocks:
+        lines = split_block_lines(b.get("lines") or [])
+        if not lines:
+            continue
+        if b["kind"] == "li":
+            label = str(b["ordinal"]) if b.get("ordinal") else "Пункт"
+            opts = [{"t": line, "c": parse_option_code(line)} for line in lines]
+            rows.append({"label": label, "lines": opts})
+        else:
+            # Абзац: каждая строка / блок с кодом в начале — отдельная карточка,
+            # иначе одна карточка с пояснениями.
+            for line in lines:
+                m = re.match(r"^([A-Za-zА-Яа-яЁё0-9().-]{1,16})\s+[–—-]\s+(.+)$", line)
+                label = m.group(1).strip() if m else "Пояснение"
+                rows.append({"label": label, "lines": [{"t": line, "c": parse_option_code(line)}]})
     return rows
 
 
 def parse_designation(html: str):
-    """Возвращает dict с title/intro/rows либо title/html (fallback)."""
+    """Возвращает dict с title/intro/rows и/или html (fallback для неразобранных таблиц)."""
     parser = TableParser()
     parser.feed(html or "")
     raw_tables = parser.tables
-
-    # intro: текст до первой таблицы
     before = re.split(r"<table\b", html or "", flags=re.I | re.S)[0]
-    before_text = clean_line(
-        html_lib.unescape(re.sub(r"<[^>]+>", " ", before))
-    )
+    before_text = clean_line(html_lib.unescape(re.sub(r"<[^>]+>", " ", before)))
 
     if not raw_tables:
+        block_rows = parse_text_blocks(html)
+        if block_rows:
+            return {"rows": block_rows}
         return {"intro": before_text, "html": html or ""}
 
-    all_rows = []
-    has_complex = False
-    complex_tables = []
+    rows_out = []
+    fallback_parts = []
+    note_lines = []
 
     for raw_table in raw_tables:
-        rows = split_table_cells(raw_table)
-        if not rows:
+        if not raw_table:
             continue
-        if not all(len(c) == 2 for c in rows):
-            has_complex = True
-            complex_tables.append(raw_table)
-            continue
-        table_rows = []
-        for cells in rows:
-            if is_header_row(cells):
+        grid, max_cols, full_rows = expand_table(raw_table)
+        note_lines.extend(full_rows)
+        effective_rows = []
+        for row in grid:
+            nonempty = [_cell_text_lines(c) for c in row if _cell_text_lines(c)]
+            if len(nonempty) < 2:
                 continue
-            label = clean_line(" ".join(cells[0])).rstrip(":").strip()
-            lines = cells[1]
+            if is_header_cells(nonempty):
+                continue
+            effective_rows.append(nonempty)
+        if not effective_rows:
+            fallback_parts.append(_reconstruct_table(grid, full_rows))
+            continue
+
+        max_eff = max(len(r) for r in effective_rows)
+        table_mode = "cols"
+        if max_eff > 3:
+            first_label_ok = all(
+                len(clean_line(" ".join(r[0]))) > 12 or " " in clean_line(" ".join(r[0]))
+                for r in effective_rows
+            )
+            idx_label_rows = sum(
+                1
+                for r in effective_rows
+                if len(r) >= 3
+                and len(clean_line(" ".join(r[0]))) <= 6
+                and re.search(r"[A-Za-zА-Яа-яЁё]{3}", clean_line(" ".join(r[1])))
+            )
+            if idx_label_rows >= max(1, int(len(effective_rows) * 0.5)):
+                table_mode = "index_label"
+            elif first_label_ok:
+                table_mode = "first_label"
+            else:
+                # Матрица кодов/чисел без подписей — оставляем как HTML-таблицу.
+                fallback_parts.append(_reconstruct_table(grid, full_rows))
+                continue
+
+        parsed_any = False
+        for nonempty in effective_rows:
+            if table_mode == "index_label":
+                if len(nonempty) >= 3:
+                    first_text = clean_line(" ".join(nonempty[0])).rstrip(":").strip()
+                    second_text = clean_line(" ".join(nonempty[1])).rstrip(":").strip()
+                    label = clean_line(" · ".join(x for x in (first_text, second_text) if x)).strip()
+                    lines = [line for cell in nonempty[2:] for line in cell]
+                elif len(nonempty) == 2:
+                    label = clean_line(" ".join(nonempty[0])).rstrip(":").strip()
+                    lines = nonempty[1]
+                else:
+                    label = ""
+                    lines = []
+            elif table_mode == "first_label":
+                first_text = clean_line(" ".join(nonempty[0])).rstrip(":").strip()
+                label = first_text
+                lines = [line for cell in nonempty[1:] for line in cell]
+            elif len(nonempty) == 2:
+                label = clean_line(" ".join(nonempty[0])).rstrip(":").strip()
+                lines = nonempty[1]
+            elif len(nonempty) == 3:
+                first_text = clean_line(" ".join(nonempty[0])).rstrip(":").strip()
+                second_text = clean_line(" ".join(nonempty[1])).rstrip(":").strip()
+                if len(first_text) <= 12 and not re.search(r"\s[-–—]\s", first_text):
+                    label = clean_line(first_text + " · " + second_text).rstrip(":").strip()
+                    lines = nonempty[2]
+                else:
+                    label = first_text
+                    lines = [line for cell in nonempty[1:] for line in cell]
+            else:
+                first_text = clean_line(" ".join(nonempty[0])).rstrip(":").strip()
+                label = first_text
+                lines = [line for cell in nonempty[1:] for line in cell]
             if not label or not lines:
                 continue
-            opts = []
-            for line in lines:
-                opts.append({"t": line, "c": parse_option_code(line)})
-            table_rows.append({"label": label, "lines": opts})
-        if table_rows:
-            all_rows.extend(table_rows)
+            opts = [{"t": line, "c": parse_option_code(line)} for line in lines]
+            parsed_any = True
+            rows_out.append({"label": label, "lines": opts})
+        if not parsed_any:
+            fallback_parts.append(_reconstruct_table(grid, full_rows))
 
-    if has_complex or not all_rows:
-        return {"intro": before_text, "html": html or ""}
-    result = {"intro": before_text, "rows": all_rows}
+    merged_rows = []
+    for row in rows_out:
+        if merged_rows and merged_rows[-1]["label"] == row["label"]:
+            merged_rows[-1]["lines"].extend(row["lines"])
+        else:
+            merged_rows.append(row)
+    rows_out = merged_rows
+
+    if not rows_out:
+        block_rows = parse_text_blocks(html)
+        if block_rows:
+            rows_out = block_rows
+
+    result = {}
+    intro = before_text
+    if not intro and note_lines:
+        intro = clean_line(" ".join(note_lines[:4]))
+    if intro:
+        result["intro"] = intro[:500]
+    if rows_out:
+        result["rows"] = rows_out
+    if fallback_parts:
+        # Если совсем нет разобранных строк, отдаём исходный HTML целиком (там могут быть списки/пояснения).
+        result["html"] = (html or "") if not rows_out else "\n".join(fallback_parts)
+    if not rows_out and not fallback_parts:
+        result["html"] = html or ""
     return result
+
+
+def _reconstruct_table(grid, full_rows=None):
+    out = ['<table class="content-ui-kit__table">']
+    for note in (full_rows or []):
+        out.append(f"<tr><td colspan=\"99\">{html_lib.escape(note)}</td></tr>")
+    for row in grid:
+        if not _row_nonempty(row):
+            continue
+        cells = []
+        for cell in row:
+            lines = _cell_text_lines(cell)
+            if not lines:
+                cells.append("<td></td>")
+                continue
+            inner = "<br />".join(html_lib.escape(x) for x in lines)
+            cells.append(f"<td>{inner}</td>")
+        out.append("<tr>" + "".join(cells) + "</tr>")
+    out.append("</table>")
+    return "\n".join(out)
 
 
 def fetch_categories(client: ApiClient):
@@ -268,9 +577,14 @@ def fetch_categories(client: ApiClient):
         entry = {"title": clean_line(cat.get("title") or "")}
         if parsed.get("rows"):
             entry["rows"] = parsed["rows"]
+            if parsed.get("html"):
+                entry["html"] = parsed["html"]
             if parsed.get("intro"):
                 entry["intro"] = parsed["intro"]
-            simple += 1
+            if parsed.get("html"):
+                fallback += 1
+            else:
+                simple += 1
         else:
             entry["html"] = parsed.get("html", "")
             if parsed.get("intro"):
@@ -348,7 +662,8 @@ def main():
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="скачать данные из API и записать статические файлы")
     mode.add_argument("--check", action="store_true", help="проверить существующие файлы без запросов к API")
-    ap.add_argument("--workers", type=int, default=6, help="параллельных запросов к products.list (по умолчанию 6)")
+    ap.add_argument("--workers", type=int, default=2, help="параллельных запросов к products.list (по умолчанию 2)")
+    ap.add_argument("--only", choices=("categories", "products"), help="обновить только один из артефактов")
     args = ap.parse_args()
 
     if args.check:
@@ -363,13 +678,15 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     client = ApiClient(key)
 
-    print("=== Загрузка структуры обозначений (categories.list) ===")
-    designations = fetch_categories(client)
-    write_gzip_json(DESIGNATIONS_PATH, {"v": 1, "items": designations})
+    if args.only != "products":
+        print("=== Загрузка структуры обозначений (categories.list) ===")
+        designations = fetch_categories(client)
+        write_gzip_json(DESIGNATIONS_PATH, {"v": 1, "items": designations})
 
-    print("=== Загрузка ТН ВЭД и категорий товаров (products.list) ===")
-    meta = fetch_products_meta(client, workers=max(1, min(args.workers, 12)))
-    write_gzip_json(PRODUCT_META_PATH, {"v": 1, "items": meta})
+    if args.only != "categories":
+        print("=== Загрузка ТН ВЭД и категорий товаров (products.list) ===")
+        meta = fetch_products_meta(client, workers=max(1, min(args.workers, 12)))
+        write_gzip_json(PRODUCT_META_PATH, {"v": 1, "items": meta})
 
     print("[✓] Готово. Не забудьте поднять версию приложения/?v= для обновления кэша у клиентов.")
 

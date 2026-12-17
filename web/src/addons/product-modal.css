@@ -651,18 +651,18 @@
 .pm-designation {
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: 0.55rem;
 }
 
 .pm-des-intro {
-  padding: 0.55rem 0.8rem;
-  border-radius: 10px;
+  padding: 0.4rem 0.65rem;
+  border-radius: 8px;
   border: 1px dashed #cbd5e1;
   background: #f8fafc;
   color: #475569;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: 0.73rem;
+  line-height: 1.4;
   word-break: break-word;
 }
 
@@ -673,18 +673,18 @@
   color: rgba(255, 255, 255, 0.68);
 }
 
+/* Компактная двухколоночная раскладка карточек */
 .pm-des-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+  column-count: 2;
+  column-gap: 0.55rem;
 }
 
 .pm-des-row {
-  display: grid;
-  grid-template-columns: minmax(180px, 0.85fr) minmax(0, 1.5fr);
-  gap: 1rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 12px;
+  display: block;
+  break-inside: avoid;
+  margin: 0 0 0.55rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 10px;
   border: 1px solid #e2e8f0;
   background: #ffffff;
   transition: border-color 0.15s, background-color 0.15s;
@@ -694,58 +694,61 @@
 [data-color-scheme="dark"] .pm-des-row {
   background: #16181c;
   border-color: rgba(255, 255, 255, 0.06);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 
 .pm-des-row.has-selected {
-  border-color: rgba(88, 163, 102, 0.38);
+  border-color: rgba(88, 163, 102, 0.34);
 }
 
 :root[data-theme="dark"] .pm-des-row.has-selected,
 [data-color-scheme="dark"] .pm-des-row.has-selected {
-  border-color: rgba(88, 163, 102, 0.34);
+  border-color: rgba(88, 163, 102, 0.32);
 }
 
 .pm-des-label {
-  font-size: 0.82rem;
+  margin-bottom: 0.22rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  line-height: 1.35;
-  color: #111215;
+  line-height: 1.28;
+  color: rgba(17, 18, 21, 0.62);
 }
 
 :root[data-theme="dark"] .pm-des-label,
 [data-color-scheme="dark"] .pm-des-label {
-  color: #ffffff;
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .pm-des-options {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.18rem 0.28rem;
   min-width: 0;
 }
 
 .pm-des-option {
-  display: flex;
+  display: inline-flex;
   align-items: flex-start;
-  gap: 0.45rem;
-  padding: 0.28rem 0.5rem;
-  border-radius: 8px;
+  gap: 0.28rem;
+  max-width: 100%;
+  padding: 0.1rem 0.34rem;
+  border-radius: 6px;
   border: 1px solid transparent;
-  font-size: 0.8rem;
-  line-height: 1.35;
-  color: rgba(17, 18, 21, 0.58);
+  font-size: 0.73rem;
+  line-height: 1.32;
+  color: rgba(17, 18, 21, 0.52);
   transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
 
 :root[data-theme="dark"] .pm-des-option,
 [data-color-scheme="dark"] .pm-des-option {
-  color: rgba(255, 255, 255, 0.52);
+  color: rgba(255, 255, 255, 0.48);
 }
 
 .pm-des-option.is-selected {
-  background: rgba(88, 163, 102, 0.13);
-  border-color: rgba(88, 163, 102, 0.34);
+  background: rgba(88, 163, 102, 0.15);
+  border-color: rgba(88, 163, 102, 0.36);
   color: #1f6f1f;
   font-weight: 600;
 }
@@ -759,18 +762,48 @@
 
 .pm-des-mark {
   flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   margin-top: 0.32rem;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 6px currentColor;
+  box-shadow: 0 0 5px currentColor;
 }
 
 .pm-des-text {
   min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.pm-des-more {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.35rem 0.55rem;
+  background: #ffffff;
+}
+
+:root[data-theme="dark"] .pm-des-more,
+[data-color-scheme="dark"] .pm-des-more {
+  background: #16181c;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.pm-des-more summary {
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: rgba(17, 18, 21, 0.6);
+  user-select: none;
+}
+
+:root[data-theme="dark"] .pm-des-more summary,
+[data-color-scheme="dark"] .pm-des-more summary {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.pm-des-more[open] summary {
+  margin-bottom: 0.35rem;
 }
 
 /* Fallback HTML tables (нестандартные designation из API) */
@@ -823,7 +856,7 @@
   font-size: 0.72em;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .pm-tabs {
     width: 100%;
   }
@@ -833,9 +866,7 @@
     text-align: center;
   }
 
-  .pm-des-row {
-    grid-template-columns: 1fr;
-    gap: 0.4rem;
-    padding: 0.65rem 0.75rem;
+  .pm-des-list {
+    column-count: 1;
   }
 }

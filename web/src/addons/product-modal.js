@@ -408,10 +408,17 @@
           </div>`;
       }).join('');
 
+      const safeFallback = des.html && window.ProductMeta?.sanitizeHtml
+        ? window.ProductMeta.sanitizeHtml(des.html)
+        : '';
       container.innerHTML = `
         <div class="pm-designation">
           ${des.intro ? `<div class="pm-des-intro">${escapeHTML(des.intro)}</div>` : ''}
           <div class="pm-des-list">${rowsHtml}</div>
+          ${safeFallback ? `<details class="pm-des-more">
+            <summary>Дополнительные таблицы</summary>
+            <div class="pm-des-html">${safeFallback}</div>
+          </details>` : ''}
         </div>`;
       return;
     }

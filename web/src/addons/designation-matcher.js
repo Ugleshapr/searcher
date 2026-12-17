@@ -27,7 +27,8 @@
       .replace(/Ё/g, 'E')
       .replace(/[АВЕКМНОРСТУХІЈ]/g, ch => CYR_TO_LAT[ch] || ch)
       .replace(/,/g, '.')
-      .replace(/[^A-Z0-9./_-]+/g, '')
+      // Неизвестные кириллические буквы (Г, Б, Д и т.д.) сохраняем, иначе МГ превращается в M.
+      .replace(/[^A-ZА-Я0-9./_-]+/g, '')
       .replace(/^[-_.\/]+|[-_.\/]+$/g, '');
   }
 
@@ -246,9 +247,6 @@
     }));
 
     // кандидаты с кодом/совпадением; заметки без кода и без совпадений не выбираем
-    let best = null;
-    let second = null;
-
     // одинаковые описания-дубли не должны создавать ложную неоднозначность
     const uniqueByScore = new Map();
     for (const item of scored) {
@@ -262,24 +260,103 @@
     }
 
     const candidates = [...uniqueByScore.values()].sort((a, b) => b.total - a.total);
-    best = candidates[0] || null;
-    second = candidates[1] || null;
+    const best = candidates[0] || null;
 
-    if (!best) return -1;
-    if (best.total < 8) return -1;
-    if (second && second.total === best.total) return -1;
+    if (best && best.total >= 8) {
+      // при равенстве очков берём вариант, встретившийся раньше в таблице
+      return best.idx;
+    }
+    if (best && best.total > 0) return best.idx;
 
-    // если совпали строки, различающиеся только нумерацией/описанием - берём первую
-    return best.idx;
+    // Без уверенного совпадения всё равно выбираем наиболее правдоподобный вариант,
+    // чтобы строка не оставалась полностью без выделения.
+    const defaultLine = lines.findIndex(line =>
+      /при отсутствии|по умолчанию/i.test(String(line?.t || ''))
+    );
+    if (defaultLine >= 0) return defaultLine;
+    const codedLine = lines.findIndex(line => line?.c);
+    if (codedLine >= 0) return codedLine;
+    return lines.length ? 0 : -1;
+  }
+
+  function toAlnum(value) {
+    return codeNorm(value).replace(/[^A-ZА-Я0-9]/g, '');
+  }
+
+  /**
+   * Последовательная расшифровка по коду изделия.
+   * Опции в таблицах в основном идут в том же порядке, что и разряды обозначения
+   * (например, BB-MD-10-20/630-2-FX-20-1101000-3-0-TM0S-S-0 У3).
+   * Возвращает Map(rowIndex -> selectedLineIndex) только если удалось уверенно
+   * сопоставить большинство строк с опциями.
+   */
+  function matchSequential(rows, productName) {
+    const codeStr = toAlnum(productName);
+    if (!codeStr) return null;
+
+    const sequence = [];
+    for (let i = 0; i < rows.length; i++) {
+      const lines = Array.isArray(rows[i]?.lines) ? rows[i].lines : [];
+      const coded = lines
+        .map((line, idx) => ({ idx, code: toAlnum(line?.c || '') }))
+        .filter(item => item.code.length > 0);
+      if (coded.length >= 2) sequence.push({ rowIndex: i, coded });
+    }
+    if (sequence.length < 2) return null;
+
+    let pos = 0;
+    let matched = 0;
+    const picked = new Map();
+
+    for (const item of sequence) {
+      let best = null;
+      for (const option of item.coded) {
+        const idx = codeStr.indexOf(option.code, pos);
+        if (idx < 0) continue;
+        if (
+          !best ||
+          idx < best.idx ||
+          (idx === best.idx && option.code.length > best.code.length)
+        ) {
+          best = { idx, code: option.code, idxLine: option.idx };
+        }
+      }
+      if (!best) {
+        picked.set(item.rowIndex, -1);
+        continue;
+      }
+      picked.set(item.rowIndex, best.idxLine);
+      pos = best.idx + best.code.length;
+      matched += 1;
+    }
+
+    if (matched < Math.max(2, Math.ceil(sequence.length * 0.6))) return null;
+    return picked;
   }
 
   function matchRows(rows, { productName = '', specs = [] } = {}) {
+    const list = rows || [];
     const ctx = {
       tokens: tokenizeProductName(productName),
       nameWords: new Set(words(productName)),
     };
     const specList = buildSpecs(specs);
-    return (rows || []).map(row => selectOption(row, specList, ctx));
+    const scoredSelections = list.map(row => selectOption(row, specList, ctx));
+    const sequential = matchSequential(list, productName);
+
+    return list.map((row, i) => {
+      const lines = Array.isArray(row?.lines) ? row.lines : [];
+      if (sequential && sequential.has(i)) {
+        const seqIdx = sequential.get(i);
+        if (seqIdx >= 0) return seqIdx;
+      }
+      if (scoredSelections[i] >= 0) return scoredSelections[i];
+      // Строка без альтернатив — отмечаем единственный вариант, если это не примечание.
+      if (lines.length === 1 && !/^\*+/.test(String(lines[0]?.t || '').trim())) {
+        return 0;
+      }
+      return -1;
+    });
   }
 
   return { matchRows, codeNorm, textNorm, words, tokenizeProductName };

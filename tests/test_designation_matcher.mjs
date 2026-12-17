@@ -66,5 +66,34 @@ test('designation matcher highlights concrete values for 345046', () => {
   assert.equal(chosenByLabel.get('Способ заземления'), '3 - болт заземления (для стационарного типа)');
   assert.equal(chosenByLabel.get('Способ соединения вторичных цепей'), 'TM - клеммник (terminal)');
   assert.equal(chosenByLabel.get('Климатическое исполнение и категория размещения по ГОСТ 15150'), '- У3');
-  assert.ok(selected.filter(i => i >= 0).length >= 17);
+  assert.equal(chosenByLabel.get('Конструктивное исполнение'), '- 2 (ЧК)');
+  assert.equal(chosenByLabel.get('Напряжение моторного привода, В'), '1 - AC230');
+  assert.equal(chosenByLabel.get('Длина жгута, м.'), '0 - нет (для исполнения с клеммником)');
+  assert.equal(selected.filter(i => i >= 0).length, rows.length);
+});
+
+test('designation matcher highlights all rows for 346789', () => {
+  const designations = loadGzipJson('web/src/addons/category_designations.json.gz');
+  const rows = designations.items['346060'].rows;
+  const productName =
+    'Выключатель вакууный OptiMat BB-MD-10-20/630-2-MB-11-2101000-1-1-CN0,5S-S-0 У3';
+  const specs = [
+    { title: 'Предельная коммутационная способность переменного тока Icu (кА)', value: '20' },
+    { title: 'Номинальный ток In (А)', value: '630' },
+    { title: 'Вид привода', value: 'Пружинно-моторный' },
+    { title: 'Способ установки', value: 'выкатной' },
+    { title: 'Климатическое исполнение и категория размещения', value: 'У3' },
+  ];
+  const selected = matchRows(rows, { productName, specs });
+  const chosenByLabel = new Map();
+  rows.forEach((row, i) => {
+    const idx = selected[i];
+    chosenByLabel.set(row.label, idx >= 0 ? row.lines[idx].t : '');
+  });
+  assert.equal(chosenByLabel.get('Исполнение'), 'MB - выкатной (mobile)');
+  assert.equal(chosenByLabel.get('Межфазное расстояние, мм.'), '1 - 150/275 (10/35 кВ)');
+  assert.equal(chosenByLabel.get('Межфазные перегородки (для межфазного расстояния 150 мм.)'), '1 - есть');
+  assert.equal(chosenByLabel.get('Способ соединения вторичных цепей'), 'СN - соединитель на 58 контактов (connector)');
+  assert.equal(chosenByLabel.get('Длина жгута, м.'), '0,5 - 0,5 (стандартная для 10 кВ)');
+  assert.equal(selected.filter(i => i >= 0).length, rows.length);
 });
