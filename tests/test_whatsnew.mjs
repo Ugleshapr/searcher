@@ -41,3 +41,14 @@ test('whatsnew markdown renderer escapes html and formats lists/code/bold', asyn
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(!html.includes('<script>'));
 });
+
+test('whatsnew markdown renderer nests indented list items', async () => {
+  const WhatsNew = await loadWhatsNewClass();
+  const html = WhatsNew.renderMarkdown(`- Родитель
+  - Подпункт 1
+  - Подпункт 2
+- Следующий пункт`);
+
+  assert.ok(html.includes('<li>Родитель<ul><li>Подпункт 1</li><li>Подпункт 2</li></ul></li>'));
+  assert.ok(html.includes('<li>Следующий пункт</li>'));
+});

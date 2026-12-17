@@ -24,14 +24,23 @@ function inlineMarkdown(text) {
 function renderMarkdown(markdown) {
   const lines = String(markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
   const out = [];
-  let inList = false;
+  let listOpen = false;
+  let topItemOpen = false;
+  let nestedListOpen = false;
   let paragraph = [];
 
   const closeList = () => {
-    if (inList) {
+    if (!listOpen) return;
+    if (nestedListOpen) {
       out.push('</ul>');
-      inList = false;
+      nestedListOpen = false;
     }
+    if (topItemOpen) {
+      out.push('</li>');
+      topItemOpen = false;
+    }
+    out.push('</ul>');
+    listOpen = false;
   };
 
   const flushParagraph = () => {
@@ -60,14 +69,33 @@ function renderMarkdown(markdown) {
       continue;
     }
 
-    const listItem = line.match(/^[-*]\s+(.+)$/);
+    const listItem = rawLine.match(/^([ \t]*)[-*]\s+(.+)$/);
     if (listItem) {
       flushParagraph();
-      if (!inList) {
-        out.push('<ul>');
-        inList = true;
+      const indent = listItem[1].replace(/\t/g, '  ').length;
+      const content = inlineMarkdown(listItem[2]);
+      if (indent >= 2 && listOpen && topItemOpen) {
+        if (!nestedListOpen) {
+          out.push('<ul>');
+          nestedListOpen = true;
+        }
+        out.push(`<li>${content}</li>`);
+      } else {
+        if (nestedListOpen) {
+          out.push('</ul>');
+          nestedListOpen = false;
+        }
+        if (topItemOpen) {
+          out.push('</li>');
+          topItemOpen = false;
+        }
+        if (!listOpen) {
+          out.push('<ul>');
+          listOpen = true;
+        }
+        out.push(`<li>${content}`);
+        topItemOpen = true;
       }
-      out.push(`<li>${inlineMarkdown(listItem[1])}</li>`);
       continue;
     }
 

@@ -344,6 +344,25 @@
   background: var(--wn-accent);
 }
 
+.whatsnew-content li > ul {
+  margin: 6px 0 2px;
+  padding-left: 2px;
+  gap: 5px;
+}
+
+.whatsnew-content li > ul li {
+  padding-left: 16px;
+  font-size: 13px;
+  color: var(--wn-text-secondary);
+}
+
+.whatsnew-content li > ul li::before {
+  left: 2px;
+  width: 4px;
+  height: 4px;
+  background: var(--wn-text-tertiary);
+}
+
 .whatsnew-content strong {
   color: var(--wn-text);
   font-weight: 600;
