@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-app-version="V2.5.0" data-color-scheme="light">
+<html lang="ru" data-app-version="V2.6.0" data-color-scheme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -21,7 +21,8 @@
       'self'
       blob:
       data:
-      https://keaz.ru;
+      https://keaz.ru
+      https://pdf-tools-extractor.ru;
     upgrade-insecure-requests
   "
     />
@@ -34,7 +35,7 @@
       rel="stylesheet"
     />
 
-    <link rel="stylesheet" href="style.css?v=V2.5.0" />
+    <link rel="stylesheet" href="style.css?v=V2.6.0" />
     <link
       rel="stylesheet"
       href="src/addons/catalog/catalog.css?v=V2.1"
@@ -316,25 +317,37 @@
         </div>
       </div>
 
-      <!-- COPY: панель действий (показывается только в режиме COPY) -->
-      <div id="copyPanel" class="copy-panel hidden" aria-hidden="true">
-        <div class="copy-panel-left">
-          <span id="copyCount" class="copy-count">Выбрано: 0</span>
-          <div
-            id="copyList"
-            class="copy-list hidden"
-            role="menu"
-            aria-hidden="true"
-          ></div>
+      <!-- COPY: inline-панель выбранного (показывается только в режиме COPY) -->
+      <div id="copyPanel" class="copy-panel copy-panel--inline hidden" aria-hidden="true">
+        <div class="copy-panel__head">
+          <button
+            type="button"
+            id="copyToggle"
+            class="copy-toggle"
+            aria-expanded="false"
+            aria-controls="copyBody"
+            title="Развернуть / свернуть выбранное"
+          >
+            <span class="copy-chevron" aria-hidden="true">▸</span>
+            <span id="copyCount" class="copy-count">Выбрано: 0</span>
+            <span id="copyCountMeta" class="copy-count-meta"></span>
+          </button>
+          <div class="copy-panel-right copy-panel__actions">
+            <button id="copySelectAll" class="btn" type="button">Выбрать все</button>
+            <button id="copyDIN" class="btn copy-din-btn" type="button" title="Подобрать корпус и комплектующие">
+              Подобрать щит
+            </button>
+            <button id="copyDo" class="btn btn-primary" type="button">
+              Копировать N строк
+            </button>
+            <button id="copyClear" class="btn btn-ghost" type="button" title="Очистить выбор">
+              🗑<span class="sr-only">Очистить выбор</span>
+            </button>
+          </div>
         </div>
-        <div class="copy-panel-right">
-          <button id="copySelectAll" class="btn">Выбрать все</button>
-          <button id="copyDo" class="btn btn-primary">
-            Копировать N строк
-          </button>
-          <button id="copyClear" class="btn btn-ghost" title="Очистить выбор">
-            🗑<span class="sr-only">Очистить выбор</span>
-          </button>
+        <div id="copyBody" class="copy-body hidden">
+          <div id="copyList" class="copy-inline-list" role="list"></div>
+          <div id="dinAdvisorMount" class="din-advisor-mount"></div>
         </div>
       </div>
 
@@ -422,15 +435,19 @@
 
     <!-- сторонние аддоны, не зависящие от App -->
     <script src="src/addons/tips.js?v=2.0"></script>
-    <script src="src/addons/copy-mode.js?v=V2.3.4"></script>
+    <script src="DIN/calc.js?v=3"></script>
+    <script src="DIN/format.js?v=2"></script>
+    <script src="src/addons/copy-mode.js?v=V2.6.0"></script>
+    <script src="src/addons/din-advisor.js?v=V2.6.0"></script>
+    <script src="src/addons/analytics.js?v=V2.6.0"></script>
     <script src="src/addons/rzd-search.js?v=2.0"></script>
-    <script src="src/addons/catalog/catalog-addon.js?v=2.0"></script>
+    <script src="src/addons/catalog/catalog-addon.js?v=2.1"></script>
     <script src="src/addons/spec-normalizer.js?v=2.0"></script>
     <script src="src/addons/product-meta.js?v=V2.5.0"></script>
     <script src="src/addons/designation-matcher.js?v=V2.5.0"></script>
     <script src="src/addons/product-modal.js?v=V2.5.0"></script>
     <script src="src/addons/spec-preview.js?v=V2.3.5"></script>
-    <script type="module" src="./src/app.js?v=V2.5.0"></script>
+    <script type="module" src="./src/app.js?v=V2.6.0"></script>
     <script src="src/modules/utils/settings.js?v=V2.5.0"></script>
     <script src="src/addons/filter-addon.js?v=2.0"></script>
     <script src="src/addons/filter-range.js?v=2.0"></script>

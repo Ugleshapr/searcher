@@ -107,6 +107,7 @@
     if (mode !== 'base') items.push({ key:'base', label:'Прайс-листу' });
     if (mode !== 'catalog') items.push({ key:'catalog', label:'Каталог' });
     items.push({ key:'optibox', label:'OptiBox M' });
+    items.push({ key:'din', label:'Подбор DIN' });
 
     menu.innerHTML = '';
     for (const it of items){
@@ -118,6 +119,8 @@
       let targetUrl = '';
       if (it.key === 'optibox') {
         targetUrl = 'OptiBoxM/index.html';
+      } else if (it.key === 'din') {
+        targetUrl = 'DIN/index.html';
       } else if (it.key === 'base') {
         targetUrl = 'index.html';
       } else {
@@ -131,7 +134,7 @@
         if (openInNewTab) {
           window.open(targetUrl, '_blank');
         } else {
-          if (it.key === 'optibox') {
+          if (it.key === 'optibox' || it.key === 'din') {
             window.location.href = targetUrl;
           } else {
             await switchMode(it.key);

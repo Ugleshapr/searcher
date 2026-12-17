@@ -103,12 +103,18 @@ jobs:
       - name: Regenerate OptiBox prices
         run: node automation/optibox/extract_prices.mjs --write
 
+      - name: Regenerate DIN data artifacts
+        run: |
+          python3 automation/din/build_data.py --write
+          node automation/din/extract_prices.mjs --write
+          node automation/din/build_modular_catalog.mjs --write
+
       - name: Commit and push if database changed
         id: commit_step
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add base.bin.br web/base.bin.br web/version.json web/src/addons/products_spec* web/OptiBoxM/prices.json
+          git add base.bin.br web/base.bin.br web/version.json web/src/addons/products_spec* web/OptiBoxM/prices.json web/DIN/data.json web/DIN/prices.json web/DIN/modular_catalog.json web/DIN/modular_products.json.gz web/DIN/products_index.json.gz
           if git diff --cached --quiet; then
             echo "База данных без изменений."
             echo "changed=false" >> $GITHUB_OUTPUT

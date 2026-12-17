@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru" data-theme="dark" data-color-scheme="dark" class="theme-nothing-dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Подбор DIN-щита | КЭАЗ</title>
+    <link rel="icon" type="image/png" href="../icon-32.png?v=stg-1" sizes="32x32" />
+    <link rel="shortcut icon" href="../favicon.ico?v=stg-1" />
+    <script src="../theme-init.js?v=2026-12-04-23"></script>
+    <link rel="stylesheet" href="./style.css?v=6" />
+  </head>
+  <body>
+    <div class="din-page">
+      <header class="din-topbar glass">
+        <div class="din-topbar__title">
+          <span class="din-kicker">КЭАЗ · Пайплайн</span>
+          <h1>Подбор DIN-щита</h1>
+        </div>
+        <div class="din-topbar__actions">
+          <button type="button" id="themeToggle" class="din-icon-btn" title="Переключить тему">
+            <span id="themeLabel">Тёмная</span>
+          </button>
+          <a href="../index.html" class="din-link-btn">← На главную</a>
+        </div>
+      </header>
+
+      <div id="dinLoading" class="din-state glass">
+        <div class="din-spinner"></div>
+        <span>Загружаем данные подбора…</span>
+      </div>
+
+      <div id="dinError" class="din-state glass din-state--error" hidden></div>
+
+      <main id="dinApp" class="din-layout" hidden>
+        <div class="din-column din-column--controls">
+          <section class="glass din-card-section">
+            <div class="din-section-head">
+              <div>
+                <span class="din-kicker">Шаг 1</span>
+                <h2>Оборудование</h2>
+              </div>
+              <button type="button" id="dinReset" class="din-text-btn">Сбросить</button>
+            </div>
+            <p id="dinModeHint" class="din-hint">Выберите тип аппарата и параметры — покажем подходящие артикулы. Нажмите «+», чтобы добавить позицию в расчёт.</p>
+            <div class="din-mode-tabs" role="tablist" aria-label="Способ ввода оборудования">
+              <button type="button" class="din-tab is-active" data-din-mode="params">По параметрам</button>
+              <button type="button" class="din-tab" data-din-mode="quick">Быстрый расчёт</button>
+              <button type="button" class="din-tab" data-din-mode="search">Поиск</button>
+            </div>
+
+            <div id="dinParamsPanel" class="din-mode-panel">
+              <div id="dinKindTabs" class="din-kind-tabs"></div>
+              <div id="dinFilters" class="din-filters"></div>
+              <div id="dinParamResults" class="din-product-results"></div>
+            </div>
+
+            <div id="dinQuickPanel" class="din-mode-panel" hidden>
+              <div id="dinQuestionnaire" class="din-questionnaire"></div>
+            </div>
+
+            <div id="dinSearchPanel" class="din-mode-panel" hidden>
+              <input type="search" id="dinSearchInput" class="din-search-input" placeholder="Найти товар по названию или артикулу — например, ВА47-29 или 318180" autocomplete="off">
+              <div id="dinSearchResults" class="din-product-results"></div>
+            </div>
+
+            <div id="dinSelectedWrap" class="din-selected-wrap" hidden>
+              <div class="din-bom-title">Выбранные аппараты</div>
+              <div id="dinSelectedProducts" class="din-selected-products"></div>
+            </div>
+          </section>
+
+          <section class="glass din-card-section">
+            <div class="din-section-head">
+              <div>
+                <span class="din-kicker">Шаг 2</span>
+                <h2>Параметры и корпус</h2>
+              </div>
+            </div>
+            <div id="dinParams" class="din-params"></div>
+            <div class="din-tree-title">Тип корпуса</div>
+            <div id="dinTree" class="din-tree din-tree--compact"></div>
+          </section>
+        </div>
+
+        <aside class="din-column din-column--result">
+          <section class="glass din-card-section din-result-section">
+            <div class="din-section-head">
+              <div>
+                <span class="din-kicker">Результат</span>
+                <h2>Подобранный щит</h2>
+              </div>
+              <button type="button" id="dinScrollTop" class="din-icon-btn din-scroll-top" title="Наверх">↑</button>
+            </div>
+            <div id="dinResult" class="din-result"></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <div id="dinToast" class="din-toast" role="status" aria-live="polite"></div>
+
+    <script src="./calc.js?v=3"></script>
+    <script src="./format.js?v=2"></script>
+    <script src="./app.js?v=5"></script>
+    <script src="../src/addons/analytics.js?v=V2.6.0"></script>
+  </body>
+</html>

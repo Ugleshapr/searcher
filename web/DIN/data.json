@@ -1,0 +1,2244 @@
+{
+  "schemaVersion": 1,
+  "source": "automation/din/source/podbor-din.xlsx",
+  "defaults": {
+    "inputCurrent": 63,
+    "reservePct": 20,
+    "npMode": "bar_with_insulators",
+    "enclosureBranch": "shrn_ip41",
+    "enclosureForm": "Щит металлический навесной IP41"
+  },
+  "inputCurrents": [
+    63,
+    100,
+    125
+  ],
+  "npModes": [
+    {
+      "id": "bar_with_insulators",
+      "label": "Шина с изоляторами"
+    },
+    {
+      "id": "insulated_busbar",
+      "label": "Шина в изоляции"
+    },
+    {
+      "id": "cross_module",
+      "label": "Кросс-модуль"
+    }
+  ],
+  "apparatus": [
+    {
+      "id": "input_4p",
+      "label": "Вводной 4Р",
+      "group": "input",
+      "modules": 4,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "input_3p",
+      "label": "Вводной 3Р",
+      "group": "input",
+      "modules": 3,
+      "nSlots": 1,
+      "peSlots": 1
+    },
+    {
+      "id": "input_2p",
+      "label": "Вводной 2Р",
+      "group": "input",
+      "modules": 2,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "input_1p",
+      "label": "Вводной 1Р",
+      "group": "input",
+      "modules": 1,
+      "nSlots": 1,
+      "peSlots": 1
+    },
+    {
+      "id": "outgoing_4p",
+      "label": "Отходящие 4Р",
+      "group": "outgoing",
+      "modules": 4,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "outgoing_3p",
+      "label": "Отходящие 3Р",
+      "group": "outgoing",
+      "modules": 3,
+      "nSlots": 1,
+      "peSlots": 1
+    },
+    {
+      "id": "outgoing_2p",
+      "label": "Отходящие 2Р",
+      "group": "outgoing",
+      "modules": 2,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "outgoing_1p",
+      "label": "Отходящие 1Р",
+      "group": "outgoing",
+      "modules": 1,
+      "nSlots": 1,
+      "peSlots": 1
+    },
+    {
+      "id": "rcbo_4p",
+      "label": "АВДТ 4Р",
+      "group": "protection",
+      "modules": 7.5,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "rcd_4p",
+      "label": "УЗО 4Р",
+      "group": "protection",
+      "modules": 4,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "afdd_attachment",
+      "label": "Приставка УЗДП (с аппаратом)",
+      "group": "protection",
+      "modules": 3,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "rcbo_rcd_2p",
+      "label": "АВДТ/УЗО 2Р",
+      "group": "protection",
+      "modules": 2,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "vd63_ad12_2p",
+      "label": "VD63/АД12 2Р",
+      "group": "protection",
+      "modules": 4,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "afdd_2p",
+      "label": "УЗДП 2Р",
+      "group": "protection",
+      "modules": 3,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "vm125_va47_100_4p",
+      "label": "ВМ125/ВА47-100 4Р",
+      "group": "vm125",
+      "modules": 6,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "vm125_va47_100_3p",
+      "label": "ВМ125/ВА47-100 3Р",
+      "group": "vm125",
+      "modules": 5,
+      "nSlots": 1,
+      "peSlots": 1
+    },
+    {
+      "id": "vm125_va47_100_2p",
+      "label": "ВМ125/ВА47-100 2Р",
+      "group": "vm125",
+      "modules": 3,
+      "nSlots": 0,
+      "peSlots": 1
+    },
+    {
+      "id": "vm125_va47_100_1p",
+      "label": "ВМ125/ВА47-100 1Р",
+      "group": "vm125",
+      "modules": 2,
+      "nSlots": 1,
+      "peSlots": 1
+    },
+    {
+      "id": "mk100_20",
+      "label": "MK-100-20…",
+      "group": "mk100",
+      "modules": 1,
+      "nSlots": 0,
+      "peSlots": 0
+    },
+    {
+      "id": "mk100_25_2p",
+      "label": "MK-100-25… 2P",
+      "group": "mk100",
+      "modules": 1,
+      "nSlots": 0,
+      "peSlots": 0
+    },
+    {
+      "id": "mk100_25_4p",
+      "label": "MK-100-25… 4P",
+      "group": "mk100",
+      "modules": 2,
+      "nSlots": 0,
+      "peSlots": 0
+    },
+    {
+      "id": "mk100_40_63_2p",
+      "label": "MK-100-40-63… 2P",
+      "group": "mk100",
+      "modules": 2,
+      "nSlots": 0,
+      "peSlots": 0
+    },
+    {
+      "id": "mk100_40_63_4p",
+      "label": "MK-100-40-63… 4P",
+      "group": "mk100",
+      "modules": 3,
+      "nSlots": 0,
+      "peSlots": 0
+    },
+    {
+      "id": "mk100_80_100_2p",
+      "label": "MK-100-80-100… 2P",
+      "group": "mk100",
+      "modules": 3,
+      "nSlots": 0,
+      "peSlots": 0
+    },
+    {
+      "id": "mk100_80_100_4p",
+      "label": "MK-100-80-100… 4P",
+      "group": "mk100",
+      "modules": 6,
+      "nSlots": 0,
+      "peSlots": 0
+    },
+    {
+      "id": "din_module_no_n_pe",
+      "label": "DIN-модуль без N и PE",
+      "group": "other",
+      "modules": 1,
+      "nSlots": 0,
+      "peSlots": 0
+    }
+  ],
+  "enclosureTree": [
+    {
+      "id": "shrn",
+      "label": "ЩРн",
+      "children": [
+        {
+          "id": "shrn_ip41",
+          "label": "IP41"
+        },
+        {
+          "id": "shrn_ip66",
+          "label": "IP66 (ПРО)"
+        }
+      ]
+    },
+    {
+      "id": "shmp",
+      "label": "ЩМП",
+      "children": [
+        {
+          "id": "shmp_ip41",
+          "label": "IP41"
+        },
+        {
+          "id": "shmp_ip66",
+          "label": "IP66 (ПРО)"
+        }
+      ]
+    },
+    {
+      "id": "shrv",
+      "label": "ЩРв",
+      "children": [
+        {
+          "id": "shrv_ip41",
+          "label": "IP41"
+        }
+      ]
+    },
+    {
+      "id": "optibox_pro",
+      "label": "OptiBox PRO",
+      "children": [
+        {
+          "id": "optibox_pro_wall",
+          "label": "Навесной IP40",
+          "children": [
+            {
+              "id": "optibox_pro_wall_transparent",
+              "label": "Прозрачная чёрная"
+            },
+            {
+              "id": "optibox_pro_wall_opaque",
+              "label": "Непрозрачная белая"
+            }
+          ]
+        },
+        {
+          "id": "optibox_pro_flush",
+          "label": "Встраиваемый IP40",
+          "children": [
+            {
+              "id": "optibox_pro_flush_transparent",
+              "label": "Прозрачная чёрная"
+            },
+            {
+              "id": "optibox_pro_flush_opaque",
+              "label": "Непрозрачная белая"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "enclosureFamilies": {
+    "shrn_ip41": {
+      "id": "shrn_ip41",
+      "line": "shrn",
+      "lineLabel": "ЩРн",
+      "ip": "IP41",
+      "mount": "wall",
+      "material": "metal",
+      "label": "ЩРн IP41",
+      "enclosures": [
+        {
+          "article": "367452",
+          "name": "ЩРн-СТД-15-284х350х115-IP41-УХЛ3",
+          "capacity": 15,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          },
+          "sourceRow": 34
+        },
+        {
+          "article": "367453",
+          "name": "ЩРн-СТД-30-465х350х115-IP41-УХЛ3",
+          "capacity": 30,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          },
+          "sourceRow": 36
+        },
+        {
+          "article": "367454",
+          "name": "ЩРн-СТД-45-645х350х115-IP41-УХЛ3",
+          "capacity": 45,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          },
+          "sourceRow": 38
+        },
+        {
+          "article": "367455",
+          "name": "ЩРн-СТД-60-825х350х115-IP41-УХЛ3",
+          "capacity": 60,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          },
+          "sourceRow": 40
+        },
+        {
+          "article": "367456",
+          "name": "ЩРн-СТД-90-0-645х700х115-IP41-УХЛ3",
+          "capacity": 90,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 12
+          },
+          "sourceRow": 42
+        }
+      ]
+    },
+    "shmp_ip41": {
+      "id": "shmp_ip41",
+      "line": "shmp",
+      "lineLabel": "ЩМП",
+      "ip": "IP41",
+      "mount": "wall",
+      "material": "metal",
+      "label": "ЩМП IP41",
+      "enclosures": [
+        {
+          "article": "367433",
+          "name": "ЩМП-СТД-395х310х220-IP41-УХЛ3",
+          "capacity": 15,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          },
+          "sourceRow": 35
+        },
+        {
+          "article": "367434",
+          "name": "ЩМП-СТД-500х400х220-IP41-УХЛ3",
+          "capacity": 30,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          },
+          "sourceRow": 37
+        },
+        {
+          "article": "367430",
+          "name": "ЩМП-КМП-600х400х155-IP41-УХЛ3",
+          "capacity": 45,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          },
+          "sourceRow": 39
+        },
+        {
+          "article": "367435",
+          "name": "ЩМП-СТД-650х500х250-IP41-УХЛ3",
+          "capacity": 60,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          },
+          "sourceRow": 41
+        },
+        {
+          "article": "367436",
+          "name": "ЩМП-СТД-800х650х250-IP41-УХЛ3",
+          "capacity": 90,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 12
+          },
+          "sourceRow": 43
+        },
+        {
+          "article": "367438",
+          "name": "ЩМП-СТД-900х800х280-IP41-УХЛ3",
+          "capacity": 120,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          },
+          "sourceRow": 44
+        },
+        {
+          "article": "367439",
+          "name": "ЩМП-СТД-1200х600х280-IP41-УХЛ3",
+          "capacity": 150,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 3
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 12
+          },
+          "sourceRow": 45
+        },
+        {
+          "article": "367440",
+          "name": "ЩМП-СТД-1200х800х280-IP41-УХЛ3",
+          "capacity": 220,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 4
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 12
+          },
+          "sourceRow": 46
+        }
+      ]
+    },
+    "shrn_ip66": {
+      "id": "shrn_ip66",
+      "line": "shrn",
+      "lineLabel": "ЩРн",
+      "ip": "IP66",
+      "mount": "wall",
+      "material": "metal",
+      "label": "ЩРн IP66",
+      "enclosures": [
+        {
+          "article": "367457",
+          "name": "ЩРн-ПРО-15-285х350х115-IP66-УХЛ1",
+          "capacity": 15,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          },
+          "sourceRow": 48
+        },
+        {
+          "article": "367458",
+          "name": "ЩРн-ПРО-30-465х350х115-IP66-УХЛ1",
+          "capacity": 30,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          },
+          "sourceRow": 50
+        },
+        {
+          "article": "367459",
+          "name": "ЩРн-ПРО-45-645х350х115-IP66-УХЛ1",
+          "capacity": 45,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          },
+          "sourceRow": 52
+        }
+      ]
+    },
+    "shmp_ip66": {
+      "id": "shmp_ip66",
+      "line": "shmp",
+      "lineLabel": "ЩМП",
+      "ip": "IP66",
+      "mount": "wall",
+      "material": "metal",
+      "label": "ЩМП IP66",
+      "enclosures": [
+        {
+          "article": "367443",
+          "name": "ЩМП-ПРО-400х300х150-IP66-УХЛ1",
+          "capacity": 15,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          },
+          "sourceRow": 49
+        },
+        {
+          "article": "367445",
+          "name": "ЩМП-ПРО-500х400х200-IP66-УХЛ1",
+          "capacity": 30,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          },
+          "sourceRow": 51
+        },
+        {
+          "article": "367446",
+          "name": "ЩМП-ПРО-600х400х240-IP66-УХЛ1",
+          "capacity": 45,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          },
+          "sourceRow": 53
+        },
+        {
+          "article": "367447",
+          "name": "ЩМП-ПРО-700х600х240-IP66-УХЛ1",
+          "capacity": 60,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          },
+          "sourceRow": 54
+        },
+        {
+          "article": "367448",
+          "name": "ЩМП-ПРО-900х600х280-IP66-УХЛ1",
+          "capacity": 90,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          },
+          "sourceRow": 55
+        },
+        {
+          "article": "367449",
+          "name": "ЩМП-ПРО-1200х600х280-IP66-УХЛ1",
+          "capacity": 120,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 10
+          },
+          "sourceRow": 56
+        },
+        {
+          "article": "367450",
+          "name": "ЩМП-ПРО-1200х800х280-IP66-УХЛ1",
+          "capacity": 220,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 4
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 12
+          },
+          "sourceRow": 58
+        }
+      ]
+    },
+    "shrv_ip41": {
+      "id": "shrv_ip41",
+      "line": "shrv",
+      "lineLabel": "ЩРв",
+      "ip": "IP41",
+      "mount": "flush",
+      "material": "metal",
+      "label": "ЩРв IP41",
+      "enclosures": [
+        {
+          "article": "367460",
+          "name": "ЩРв-СТД-15-329х350х115-IP41-УХЛ3",
+          "capacity": 15,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          },
+          "sourceRow": 60
+        },
+        {
+          "article": "367461",
+          "name": "ЩРв-СТД-30-510х350х115-IP41-УХЛ3",
+          "capacity": 30,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          },
+          "sourceRow": 61
+        },
+        {
+          "article": "367462",
+          "name": "ЩРв-СТД-45-690х350х115-IP41-УХЛ3",
+          "capacity": 45,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          },
+          "sourceRow": 62
+        },
+        {
+          "article": "367463",
+          "name": "ЩРв-СТД-60-870х350х115-IP41-УХЛ3",
+          "capacity": 60,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          },
+          "sourceRow": 63
+        },
+        {
+          "article": "367464",
+          "name": "ЩРв-СТД-90-0-690х700х115-IP41-УХЛ3",
+          "capacity": 90,
+          "busbar": {
+            "article": "143234",
+            "name": "Шина соединительная 3Р 63А",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 12
+          },
+          "sourceRow": 64
+        }
+      ]
+    },
+    "optibox_pro_wall_transparent": {
+      "id": "optibox_pro_wall_transparent",
+      "line": "optibox_pro",
+      "lineLabel": "OptiBox PRO",
+      "ip": "IP40",
+      "mount": "wall",
+      "mountLabel": "Навесной",
+      "door": "transparent_black",
+      "doorLabel": "Прозрачная чёрная",
+      "material": "plastic",
+      "label": "OptiBox PRO Навесной — Прозрачная чёрная",
+      "enclosures": [
+        {
+          "article": "379783",
+          "name": "Корпус пластиковый OptiBox Pro 8-NKR-IP40",
+          "capacity": 8,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          }
+        },
+        {
+          "article": "379788",
+          "name": "Корпус пластиковый OptiBox Pro 12-NKR-IP40",
+          "capacity": 12,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          }
+        },
+        {
+          "article": "379793",
+          "name": "Корпус пластиковый OptiBox Pro 18-NKR-IP40",
+          "capacity": 18,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          }
+        },
+        {
+          "article": "379798",
+          "name": "Корпус пластиковый OptiBox Pro 24-NKR-IP40",
+          "capacity": 24,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          }
+        },
+        {
+          "article": "379803",
+          "name": "Корпус пластиковый OptiBox Pro 36-NKR-IP40",
+          "capacity": 36,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 3
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          }
+        },
+        {
+          "article": "379808",
+          "name": "Корпус пластиковый OptiBox Pro 48-NKR-IP40",
+          "capacity": 48,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 4
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          }
+        },
+        {
+          "article": "379813",
+          "name": "Корпус пластиковый OptiBox Pro 60-NKR-IP40",
+          "capacity": 60,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 5
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 10
+          }
+        }
+      ]
+    },
+    "optibox_pro_wall_opaque": {
+      "id": "optibox_pro_wall_opaque",
+      "line": "optibox_pro",
+      "lineLabel": "OptiBox PRO",
+      "ip": "IP40",
+      "mount": "wall",
+      "mountLabel": "Навесной",
+      "door": "opaque_white",
+      "doorLabel": "Непрозрачная белая",
+      "material": "plastic",
+      "label": "OptiBox PRO Навесной — Непрозрачная белая",
+      "enclosures": [
+        {
+          "article": "379782",
+          "name": "Корпус пластиковый OptiBox Pro 8-NNR-IP40",
+          "capacity": 8,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          }
+        },
+        {
+          "article": "379787",
+          "name": "Корпус пластиковый OptiBox Pro 12-NNR-IP40",
+          "capacity": 12,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          }
+        },
+        {
+          "article": "379792",
+          "name": "Корпус пластиковый OptiBox Pro 18-NNR-IP40",
+          "capacity": 18,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          }
+        },
+        {
+          "article": "379797",
+          "name": "Корпус пластиковый OptiBox Pro 24-NNR-IP40",
+          "capacity": 24,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          }
+        },
+        {
+          "article": "379802",
+          "name": "Корпус пластиковый OptiBox Pro 36-NNR-IP40",
+          "capacity": 36,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 3
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          }
+        },
+        {
+          "article": "379807",
+          "name": "Корпус пластиковый OptiBox Pro 48-NNR-IP40",
+          "capacity": 48,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 4
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          }
+        },
+        {
+          "article": "379812",
+          "name": "Корпус пластиковый OptiBox Pro 60-NNR-IP40",
+          "capacity": 60,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 5
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 10
+          }
+        }
+      ]
+    },
+    "optibox_pro_flush_transparent": {
+      "id": "optibox_pro_flush_transparent",
+      "line": "optibox_pro",
+      "lineLabel": "OptiBox PRO",
+      "ip": "IP40",
+      "mount": "flush",
+      "mountLabel": "Встраиваемый",
+      "door": "transparent_black",
+      "doorLabel": "Прозрачная чёрная",
+      "material": "plastic",
+      "label": "OptiBox PRO Встраиваемый — Прозрачная чёрная",
+      "enclosures": [
+        {
+          "article": "379785",
+          "name": "Корпус пластиковый OptiBox Pro 8-VKR-IP40",
+          "capacity": 8,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          }
+        },
+        {
+          "article": "379790",
+          "name": "Корпус пластиковый OptiBox Pro 12-VKR-IP40",
+          "capacity": 12,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          }
+        },
+        {
+          "article": "379795",
+          "name": "Корпус пластиковый OptiBox Pro 18-VKR-IP40",
+          "capacity": 18,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          }
+        },
+        {
+          "article": "379800",
+          "name": "Корпус пластиковый OptiBox Pro 24-VKR-IP40",
+          "capacity": 24,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          }
+        },
+        {
+          "article": "379805",
+          "name": "Корпус пластиковый OptiBox Pro 36-VKR-IP40",
+          "capacity": 36,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 3
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          }
+        },
+        {
+          "article": "379810",
+          "name": "Корпус пластиковый OptiBox Pro 48-VKR-IP40",
+          "capacity": 48,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 4
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          }
+        },
+        {
+          "article": "379815",
+          "name": "Корпус пластиковый OptiBox Pro 60-VKR-IP40",
+          "capacity": 60,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 5
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 10
+          }
+        }
+      ]
+    },
+    "optibox_pro_flush_opaque": {
+      "id": "optibox_pro_flush_opaque",
+      "line": "optibox_pro",
+      "lineLabel": "OptiBox PRO",
+      "ip": "IP40",
+      "mount": "flush",
+      "mountLabel": "Встраиваемый",
+      "door": "opaque_white",
+      "doorLabel": "Непрозрачная белая",
+      "material": "plastic",
+      "label": "OptiBox PRO Встраиваемый — Непрозрачная белая",
+      "enclosures": [
+        {
+          "article": "379784",
+          "name": "Корпус пластиковый OptiBox Pro 8-VNR-IP40",
+          "capacity": 8,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          }
+        },
+        {
+          "article": "379789",
+          "name": "Корпус пластиковый OptiBox Pro 12-VNR-IP40",
+          "capacity": 12,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 1
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 2
+          }
+        },
+        {
+          "article": "379794",
+          "name": "Корпус пластиковый OptiBox Pro 18-VNR-IP40",
+          "capacity": 18,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          }
+        },
+        {
+          "article": "379799",
+          "name": "Корпус пластиковый OptiBox Pro 24-VNR-IP40",
+          "capacity": 24,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 2
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 4
+          }
+        },
+        {
+          "article": "379804",
+          "name": "Корпус пластиковый OptiBox Pro 36-VNR-IP40",
+          "capacity": 36,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 3
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 6
+          }
+        },
+        {
+          "article": "379809",
+          "name": "Корпус пластиковый OptiBox Pro 48-VNR-IP40",
+          "capacity": 48,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 4
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 8
+          }
+        },
+        {
+          "article": "379814",
+          "name": "Корпус пластиковый OptiBox Pro 60-VNR-IP40",
+          "capacity": 60,
+          "busbar": {
+            "article": "350571",
+            "name": "Шина соединительная 3Р 63А 0,22м",
+            "qty": 5
+          },
+          "blanks": {
+            "article": "309048",
+            "name": "Заглушка на соединительную шину 3Р",
+            "qty": 10
+          }
+        }
+      ]
+    }
+  },
+  "smallBundle": {
+    "busbar": {
+      "article": "350571",
+      "name": "Шина соединительная 3Р 63А 0,22м",
+      "qty": 1
+    },
+    "blanks": {
+      "article": "309048",
+      "name": "Заглушка на соединительную шину 3Р",
+      "qty": 2
+    }
+  },
+  "twoPoleBundle": {
+    "busbar": {
+      "article": "389321",
+      "name": "Шина соединительная L1N, L2N, L3N 63А",
+      "qty": 1
+    },
+    "blanks": {
+      "article": "309050",
+      "name": "Заглушка на соединительную шину 4Р",
+      "qty": 2
+    }
+  },
+  "dinRails": {
+    "300": {
+      "article": "234387",
+      "name": "DIN-рейка 300 мм"
+    },
+    "1000": {
+      "article": "234389",
+      "name": "DIN-рейка 1000 мм"
+    }
+  },
+  "crossModules": [
+    {
+      "id": "cross_34",
+      "article": "143228",
+      "name": "Кросс-модуль 2х7",
+      "fullName": "Кросс-модуль 2х7",
+      "nSlots": 7,
+      "peSlots": 7,
+      "current": 100,
+      "widthMm": 65,
+      "modules": 4,
+      "sourceRow": 34
+    },
+    {
+      "id": "cross_36",
+      "article": "143227",
+      "name": "Кросс-модуль 2х15",
+      "fullName": "Кросс-модуль 2х15",
+      "nSlots": 15,
+      "peSlots": 15,
+      "current": 125,
+      "widthMm": 132,
+      "modules": 8,
+      "sourceRow": 36
+    },
+    {
+      "id": "cross_38",
+      "article": "143231",
+      "name": "Кросс-модуль 4х7",
+      "fullName": "Кросс-модуль 4х7",
+      "nSlots": 12,
+      "peSlots": 12,
+      "current": 100,
+      "widthMm": 65,
+      "modules": 4,
+      "sourceRow": 38
+    },
+    {
+      "id": "cross_40",
+      "article": "143231",
+      "name": "Кросс-модуль 4х7",
+      "fullName": "Кросс-модуль 4х7",
+      "nSlots": 7,
+      "peSlots": 17,
+      "current": 100,
+      "widthMm": 65,
+      "modules": 4,
+      "sourceRow": 40
+    },
+    {
+      "id": "cross_42",
+      "article": "143229",
+      "name": "Кросс-модуль 4х11",
+      "fullName": "Кросс-модуль 4х11",
+      "nSlots": 20,
+      "peSlots": 20,
+      "current": 125,
+      "widthMm": 100,
+      "modules": 6,
+      "sourceRow": 42
+    },
+    {
+      "id": "cross_47",
+      "article": "143229",
+      "name": "Кросс-модуль 4х11",
+      "fullName": "Кросс-модуль 4х11",
+      "nSlots": 11,
+      "peSlots": 29,
+      "current": 125,
+      "widthMm": 100,
+      "modules": 6,
+      "sourceRow": 47
+    },
+    {
+      "id": "cross_48",
+      "article": "143230",
+      "name": "Кросс-модуль 4х15",
+      "fullName": "Кросс-модуль 4х15",
+      "nSlots": 28,
+      "peSlots": 28,
+      "current": 125,
+      "widthMm": 132,
+      "modules": 8,
+      "sourceRow": 48
+    },
+    {
+      "id": "cross_50",
+      "article": "143230",
+      "name": "Кросс-модуль 4х15",
+      "fullName": "Кросс-модуль 4х15",
+      "nSlots": 15,
+      "peSlots": 41,
+      "current": 125,
+      "widthMm": 132,
+      "modules": 8,
+      "sourceRow": 50
+    }
+  ],
+  "insulatedBusbars": [
+    {
+      "id": "insulated_63",
+      "article": "277963",
+      "name": "Шина нулевая в изоляции 10-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-N-DIN-10-8х12-синий",
+      "polarity": "N",
+      "ways": 10,
+      "current": 125,
+      "lengthMm": 112,
+      "sourceRow": 63
+    },
+    {
+      "id": "insulated_64",
+      "article": "277965",
+      "name": "Шина нулевая в изоляции 12-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-N-DIN-12-8х12-синий",
+      "polarity": "N",
+      "ways": 12,
+      "current": 125,
+      "lengthMm": 129,
+      "sourceRow": 64
+    },
+    {
+      "id": "insulated_65",
+      "article": "277967",
+      "name": "Шина нулевая в изоляции 14-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-N-DIN-14-8х12-синий",
+      "polarity": "N",
+      "ways": 14,
+      "current": 125,
+      "lengthMm": 146,
+      "sourceRow": 65
+    },
+    {
+      "id": "insulated_66",
+      "article": "277969",
+      "name": "Шина нулевая в изоляции 16-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-N-DIN-16-8х12-синий",
+      "polarity": "N",
+      "ways": 16,
+      "current": 125,
+      "lengthMm": 163,
+      "sourceRow": 66
+    },
+    {
+      "id": "insulated_67",
+      "article": "277971",
+      "name": "Шина нулевая в изоляции 6-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-N-DIN-6-8х12-синий",
+      "polarity": "N",
+      "ways": 6,
+      "current": 125,
+      "lengthMm": 78,
+      "sourceRow": 67
+    },
+    {
+      "id": "insulated_68",
+      "article": "277973",
+      "name": "Шина нулевая в изоляции 8-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-N-DIN-8-8х12-синий",
+      "polarity": "N",
+      "ways": 8,
+      "current": 125,
+      "lengthMm": 95,
+      "sourceRow": 68
+    },
+    {
+      "id": "insulated_69",
+      "article": "277962",
+      "name": "Шина заземляющая в изоляции 10-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-PE-DIN-10-8х12-желтый",
+      "polarity": "PE",
+      "ways": 10,
+      "current": 125,
+      "lengthMm": 112,
+      "sourceRow": 69
+    },
+    {
+      "id": "insulated_70",
+      "article": "277966",
+      "name": "Шина заземляющая в изоляции 14-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-PE-DIN-14-8х12-желтый",
+      "polarity": "PE",
+      "ways": 14,
+      "current": 125,
+      "lengthMm": 146,
+      "sourceRow": 70
+    },
+    {
+      "id": "insulated_71",
+      "article": "277968",
+      "name": "Шина заземляющая в изоляции 16-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-PE-DIN-16-8х12-желтый",
+      "polarity": "PE",
+      "ways": 16,
+      "current": 125,
+      "lengthMm": 163,
+      "sourceRow": 71
+    },
+    {
+      "id": "insulated_72",
+      "article": "277970",
+      "name": "Шина заземляющая в изоляции 6-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-PE-DIN-6-8х12-желтый",
+      "polarity": "PE",
+      "ways": 6,
+      "current": 125,
+      "lengthMm": 78,
+      "sourceRow": 72
+    },
+    {
+      "id": "insulated_73",
+      "article": "277972",
+      "name": "Шина заземляющая в изоляции 8-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-PE-DIN-8-8х12-желтый",
+      "polarity": "PE",
+      "ways": 8,
+      "current": 125,
+      "lengthMm": 95,
+      "sourceRow": 73
+    },
+    {
+      "id": "insulated_74",
+      "article": "277964",
+      "name": "Шина заземляющая в изоляции 12-8х12",
+      "fullName": "Шина нулевая в комбинированной изоляции OptiKit BB-F-PE-DIN-12-8х12-желтый",
+      "polarity": "PE",
+      "ways": 12,
+      "current": 125,
+      "lengthMm": 129,
+      "sourceRow": 74
+    }
+  ],
+  "standaloneBusbars": [
+    {
+      "id": "standalone_79",
+      "article": "277882",
+      "name": "Шина нулевая с двумя изоляторами 10-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-10-6х9-синий",
+      "polarity": "N",
+      "ways": 10,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 71,
+      "sourceRow": 79
+    },
+    {
+      "id": "standalone_80",
+      "article": "277904",
+      "name": "Шина нулевая с двумя изоляторами 10-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-10-8х12-синий",
+      "polarity": "N",
+      "ways": 10,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 96,
+      "sourceRow": 80
+    },
+    {
+      "id": "standalone_81",
+      "article": "277884",
+      "name": "Шина нулевая с двумя изоляторами 12-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-12-6х9-синий",
+      "polarity": "N",
+      "ways": 12,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 83,
+      "sourceRow": 81
+    },
+    {
+      "id": "standalone_82",
+      "article": "277906",
+      "name": "Шина нулевая с двумя изоляторами 12-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-12-8х12-синий",
+      "polarity": "N",
+      "ways": 12,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 110,
+      "sourceRow": 82
+    },
+    {
+      "id": "standalone_83",
+      "article": "277886",
+      "name": "Шина нулевая с двумя изоляторами 14-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-14-6х9-синий",
+      "polarity": "N",
+      "ways": 14,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 95,
+      "sourceRow": 83
+    },
+    {
+      "id": "standalone_84",
+      "article": "277908",
+      "name": "Шина нулевая с двумя изоляторами 14-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-14-8х12-синий",
+      "polarity": "N",
+      "ways": 14,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 124,
+      "sourceRow": 84
+    },
+    {
+      "id": "standalone_85",
+      "article": "277888",
+      "name": "Шина нулевая с двумя изоляторами 16-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-16-6х9-синий",
+      "polarity": "N",
+      "ways": 16,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 107,
+      "sourceRow": 85
+    },
+    {
+      "id": "standalone_86",
+      "article": "277910",
+      "name": "Шина нулевая с двумя изоляторами 16-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-16-8х12-синий",
+      "polarity": "N",
+      "ways": 16,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 138,
+      "sourceRow": 86
+    },
+    {
+      "id": "standalone_87",
+      "article": "277890",
+      "name": "Шина нулевая с двумя изоляторами 18-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-18-6х9-синий",
+      "polarity": "N",
+      "ways": 18,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 119,
+      "sourceRow": 87
+    },
+    {
+      "id": "standalone_88",
+      "article": "277912",
+      "name": "Шина нулевая с двумя изоляторами 18-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-18-8х12-синий",
+      "polarity": "N",
+      "ways": 18,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 152,
+      "sourceRow": 88
+    },
+    {
+      "id": "standalone_89",
+      "article": "277892",
+      "name": "Шина нулевая с двумя изоляторами 20-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-20-6х9-синий",
+      "polarity": "N",
+      "ways": 20,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 131,
+      "sourceRow": 89
+    },
+    {
+      "id": "standalone_90",
+      "article": "277914",
+      "name": "Шина нулевая с двумя изоляторами 20-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-20-8х12-синий",
+      "polarity": "N",
+      "ways": 20,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 166,
+      "sourceRow": 90
+    },
+    {
+      "id": "standalone_91",
+      "article": "277894",
+      "name": "Шина нулевая с двумя изоляторами 22-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-22-6х9-синий",
+      "polarity": "N",
+      "ways": 22,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 155,
+      "sourceRow": 91
+    },
+    {
+      "id": "standalone_92",
+      "article": "277916",
+      "name": "Шина нулевая с двумя изоляторами 22-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-22-8х12-синий",
+      "polarity": "N",
+      "ways": 22,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 180,
+      "sourceRow": 92
+    },
+    {
+      "id": "standalone_93",
+      "article": "277896",
+      "name": "Шина нулевая с двумя изоляторами 24-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-24-6х9-синий",
+      "polarity": "N",
+      "ways": 24,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 167,
+      "sourceRow": 93
+    },
+    {
+      "id": "standalone_94",
+      "article": "277918",
+      "name": "Шина нулевая с двумя изоляторами 24-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-24-8х12-синий",
+      "polarity": "N",
+      "ways": 24,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 194,
+      "sourceRow": 94
+    },
+    {
+      "id": "standalone_95",
+      "article": "277898",
+      "name": "Шина нулевая с двумя изоляторами 4-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-4-6х9-синий",
+      "polarity": "N",
+      "ways": 4,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 47,
+      "sourceRow": 95
+    },
+    {
+      "id": "standalone_96",
+      "article": "277920",
+      "name": "Шина нулевая с двумя изоляторами 4-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-4-8х12-синий",
+      "polarity": "N",
+      "ways": 4,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 54,
+      "sourceRow": 96
+    },
+    {
+      "id": "standalone_97",
+      "article": "277900",
+      "name": "Шина нулевая с двумя изоляторами 6-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-6-6х9-синий",
+      "polarity": "N",
+      "ways": 6,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 59,
+      "sourceRow": 97
+    },
+    {
+      "id": "standalone_98",
+      "article": "277922",
+      "name": "Шина нулевая с двумя изоляторами 6-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-6-8х12-синий",
+      "polarity": "N",
+      "ways": 6,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 68,
+      "sourceRow": 98
+    },
+    {
+      "id": "standalone_99",
+      "article": "277902",
+      "name": "Шина нулевая с двумя изоляторами 8-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-8-6х9-синий",
+      "polarity": "N",
+      "ways": 8,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 71,
+      "sourceRow": 99
+    },
+    {
+      "id": "standalone_100",
+      "article": "277924",
+      "name": "Шина нулевая с двумя изоляторами 8-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-8-8х12-синий",
+      "polarity": "N",
+      "ways": 8,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 82,
+      "sourceRow": 100
+    },
+    {
+      "id": "standalone_101",
+      "article": "277881",
+      "name": "Шина заземляющая с двумя изоляторами 10-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-10-6х9-желтый",
+      "polarity": "PE",
+      "ways": 10,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 71,
+      "sourceRow": 101
+    },
+    {
+      "id": "standalone_102",
+      "article": "277903",
+      "name": "Шина заземляющая с двумя изоляторами 10-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-10-8х12-желтый",
+      "polarity": "PE",
+      "ways": 10,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 96,
+      "sourceRow": 102
+    },
+    {
+      "id": "standalone_103",
+      "article": "277885",
+      "name": "Шина заземляющая с двумя изоляторами 14-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-14-6х9-желтый",
+      "polarity": "PE",
+      "ways": 14,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 95,
+      "sourceRow": 103
+    },
+    {
+      "id": "standalone_104",
+      "article": "277907",
+      "name": "Шина заземляющая с двумя изоляторами 14-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-14-8х12-желтый",
+      "polarity": "PE",
+      "ways": 14,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 124,
+      "sourceRow": 104
+    },
+    {
+      "id": "standalone_105",
+      "article": "277887",
+      "name": "Шина заземляющая с двумя изоляторами 16-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-16-6х9-желтый",
+      "polarity": "PE",
+      "ways": 16,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 107,
+      "sourceRow": 105
+    },
+    {
+      "id": "standalone_106",
+      "article": "277909",
+      "name": "Шина заземляющая с двумя изоляторами 16-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-16-8х12-желтый",
+      "polarity": "PE",
+      "ways": 16,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 138,
+      "sourceRow": 106
+    },
+    {
+      "id": "standalone_107",
+      "article": "277889",
+      "name": "Шина заземляющая с двумя изоляторами 18-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-18-6х9-желтый",
+      "polarity": "PE",
+      "ways": 18,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 119,
+      "sourceRow": 107
+    },
+    {
+      "id": "standalone_108",
+      "article": "277911",
+      "name": "Шина заземляющая с двумя изоляторами 18-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-18-8х12-желтый",
+      "polarity": "PE",
+      "ways": 18,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 152,
+      "sourceRow": 108
+    },
+    {
+      "id": "standalone_109",
+      "article": "277891",
+      "name": "Шина заземляющая с двумя изоляторами 20-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-20-6х9-желтый",
+      "polarity": "PE",
+      "ways": 20,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 131,
+      "sourceRow": 109
+    },
+    {
+      "id": "standalone_110",
+      "article": "277913",
+      "name": "Шина заземляющая с двумя изоляторами 20-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-20-8х12-желтый",
+      "polarity": "PE",
+      "ways": 20,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 166,
+      "sourceRow": 110
+    },
+    {
+      "id": "standalone_111",
+      "article": "277893",
+      "name": "Шина заземляющая с двумя изоляторами 22-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-22-6х9-желтый",
+      "polarity": "PE",
+      "ways": 22,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 155,
+      "sourceRow": 111
+    },
+    {
+      "id": "standalone_112",
+      "article": "277915",
+      "name": "Шина заземляющая с двумя изоляторами 22-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-22-8х12-желтый",
+      "polarity": "PE",
+      "ways": 22,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 180,
+      "sourceRow": 112
+    },
+    {
+      "id": "standalone_113",
+      "article": "277895",
+      "name": "Шина заземляющая с двумя изоляторами 24-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-24-6х9-желтый",
+      "polarity": "PE",
+      "ways": 24,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 167,
+      "sourceRow": 113
+    },
+    {
+      "id": "standalone_114",
+      "article": "277917",
+      "name": "Шина заземляющая с двумя изоляторами 24-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-24-8х12-желтый",
+      "polarity": "PE",
+      "ways": 24,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 194,
+      "sourceRow": 114
+    },
+    {
+      "id": "standalone_115",
+      "article": "277897",
+      "name": "Шина заземляющая с двумя изоляторами 4-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-4-6х9-желтый",
+      "polarity": "PE",
+      "ways": 4,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 47,
+      "sourceRow": 115
+    },
+    {
+      "id": "standalone_116",
+      "article": "277919",
+      "name": "Шина заземляющая с двумя изоляторами 4-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-4-8х12-желтый",
+      "polarity": "PE",
+      "ways": 4,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 54,
+      "sourceRow": 116
+    },
+    {
+      "id": "standalone_117",
+      "article": "277899",
+      "name": "Шина заземляющая с двумя изоляторами 6-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-6-6х9-желтый",
+      "polarity": "PE",
+      "ways": 6,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 59,
+      "sourceRow": 117
+    },
+    {
+      "id": "standalone_118",
+      "article": "277921",
+      "name": "Шина заземляющая с двумя изоляторами 6-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-6-8х12-желтый",
+      "polarity": "PE",
+      "ways": 6,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 68,
+      "sourceRow": 118
+    },
+    {
+      "id": "standalone_119",
+      "article": "277901",
+      "name": "Шина заземляющая с двумя изоляторами 8-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-8-6х9-желтый",
+      "polarity": "PE",
+      "ways": 8,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 71,
+      "sourceRow": 119
+    },
+    {
+      "id": "standalone_120",
+      "article": "277923",
+      "name": "Шина заземляющая с двумя изоляторами 8-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-8-8х12-желтый",
+      "polarity": "PE",
+      "ways": 8,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 82,
+      "sourceRow": 120
+    },
+    {
+      "id": "standalone_121",
+      "article": "277883",
+      "name": "Шина заземляющая с двумя изоляторами 12-6х9",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-12-6х9-желтый",
+      "polarity": "PE",
+      "ways": 12,
+      "pitch": "6x9",
+      "current": 100,
+      "lengthMm": 83,
+      "sourceRow": 121
+    },
+    {
+      "id": "standalone_122",
+      "article": "277905",
+      "name": "Шина заземляющая с двумя изоляторами 12-8х12",
+      "fullName": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-12-8х12-желтый",
+      "polarity": "PE",
+      "ways": 12,
+      "pitch": "8x12",
+      "current": 125,
+      "lengthMm": 110,
+      "sourceRow": 122
+    }
+  ],
+  "rules": {
+    "smallBusbarThresholdModules": 13,
+    "shortBusbarModuleCapacity": 12,
+    "busbarModulesPerBar": 55,
+    "twoPoleRowThresholdModules": 28,
+    "railLengthMm": {
+      "shmp": 2000,
+      "default": 272,
+      "twoDoor": 544
+    },
+    "crossModuleMultiplier": 2,
+    "maxOptiboxProBoxes": 4,
+    "optiboxProBoxCapacity": 60,
+    "optiboxProConnectorArticle": "379844",
+    "optiboxProConnectorMaxQty": 3,
+    "optiboxProConnectorName": "Коннектор OptiBox Pro"
+  },
+  "catalog": {
+    "143227": "Кросс-модуль 2х15",
+    "143228": "Кросс-модуль 2х7",
+    "143229": "Кросс-модуль 4х11",
+    "143230": "Кросс-модуль 4х15",
+    "143231": "Кросс-модуль 4х7",
+    "143234": "Шина соединительная 3Р 63А",
+    "234387": "DIN-рейка 300 мм",
+    "234389": "DIN-рейка 1000 мм",
+    "277881": "Шина заземляющая с двумя изоляторами 10-6х9",
+    "277882": "Шина нулевая с двумя изоляторами 10-6х9",
+    "277883": "Шина заземляющая с двумя изоляторами 12-6х9",
+    "277884": "Шина нулевая с двумя изоляторами 12-6х9",
+    "277885": "Шина заземляющая с двумя изоляторами 14-6х9",
+    "277886": "Шина нулевая с двумя изоляторами 14-6х9",
+    "277887": "Шина заземляющая с двумя изоляторами 16-6х9",
+    "277888": "Шина нулевая с двумя изоляторами 16-6х9",
+    "277889": "Шина заземляющая с двумя изоляторами 18-6х9",
+    "277890": "Шина нулевая с двумя изоляторами 18-6х9",
+    "277891": "Шина заземляющая с двумя изоляторами 20-6х9",
+    "277892": "Шина нулевая с двумя изоляторами 20-6х9",
+    "277893": "Шина заземляющая с двумя изоляторами 22-6х9",
+    "277894": "Шина нулевая с двумя изоляторами 22-6х9",
+    "277895": "Шина заземляющая с двумя изоляторами 24-6х9",
+    "277896": "Шина нулевая с двумя изоляторами 24-6х9",
+    "277897": "Шина заземляющая с двумя изоляторами 4-6х9",
+    "277898": "Шина нулевая с двумя изоляторами 4-6х9",
+    "277899": "Шина заземляющая с двумя изоляторами 6-6х9",
+    "277900": "Шина нулевая с двумя изоляторами 6-6х9",
+    "277901": "Шина заземляющая с двумя изоляторами 8-6х9",
+    "277902": "Шина нулевая с двумя изоляторами 8-6х9",
+    "277903": "Шина заземляющая с двумя изоляторами 10-8х12",
+    "277904": "Шина нулевая с двумя изоляторами 10-8х12",
+    "277905": "Шина заземляющая с двумя изоляторами 12-8х12",
+    "277906": "Шина нулевая с двумя изоляторами 12-8х12",
+    "277907": "Шина заземляющая с двумя изоляторами 14-8х12",
+    "277908": "Шина нулевая с двумя изоляторами 14-8х12",
+    "277909": "Шина заземляющая с двумя изоляторами 16-8х12",
+    "277910": "Шина нулевая с двумя изоляторами 16-8х12",
+    "277911": "Шина заземляющая с двумя изоляторами 18-8х12",
+    "277912": "Шина нулевая с двумя изоляторами 18-8х12",
+    "277913": "Шина заземляющая с двумя изоляторами 20-8х12",
+    "277914": "Шина нулевая с двумя изоляторами 20-8х12",
+    "277915": "Шина заземляющая с двумя изоляторами 22-8х12",
+    "277916": "Шина нулевая с двумя изоляторами 22-8х12",
+    "277917": "Шина заземляющая с двумя изоляторами 24-8х12",
+    "277918": "Шина нулевая с двумя изоляторами 24-8х12",
+    "277919": "Шина заземляющая с двумя изоляторами 4-8х12",
+    "277920": "Шина нулевая с двумя изоляторами 4-8х12",
+    "277921": "Шина заземляющая с двумя изоляторами 6-8х12",
+    "277922": "Шина нулевая с двумя изоляторами 6-8х12",
+    "277923": "Шина заземляющая с двумя изоляторами 8-8х12",
+    "277924": "Шина нулевая с двумя изоляторами 8-8х12",
+    "277962": "Шина заземляющая в изоляции 10-8х12",
+    "277963": "Шина нулевая в изоляции 10-8х12",
+    "277964": "Шина заземляющая в изоляции 12-8х12",
+    "277965": "Шина нулевая в изоляции 12-8х12",
+    "277966": "Шина заземляющая в изоляции 14-8х12",
+    "277967": "Шина нулевая в изоляции 14-8х12",
+    "277968": "Шина заземляющая в изоляции 16-8х12",
+    "277969": "Шина нулевая в изоляции 16-8х12",
+    "277970": "Шина заземляющая в изоляции 6-8х12",
+    "277971": "Шина нулевая в изоляции 6-8х12",
+    "277972": "Шина заземляющая в изоляции 8-8х12",
+    "277973": "Шина нулевая в изоляции 8-8х12",
+    "309048": "Заглушка на соединительную шину 3Р",
+    "309050": "Заглушка на соединительную шину 4Р",
+    "350571": "Шина соединительная 3Р 63А 0,22м",
+    "367430": "ЩМП-КМП-600х400х155-IP41-УХЛ3",
+    "367433": "ЩМП-СТД-395х310х220-IP41-УХЛ3",
+    "367434": "ЩМП-СТД-500х400х220-IP41-УХЛ3",
+    "367435": "ЩМП-СТД-650х500х250-IP41-УХЛ3",
+    "367436": "ЩМП-СТД-800х650х250-IP41-УХЛ3",
+    "367438": "ЩМП-СТД-900х800х280-IP41-УХЛ3",
+    "367439": "ЩМП-СТД-1200х600х280-IP41-УХЛ3",
+    "367440": "ЩМП-СТД-1200х800х280-IP41-УХЛ3",
+    "367443": "ЩМП-ПРО-400х300х150-IP66-УХЛ1",
+    "367445": "ЩМП-ПРО-500х400х200-IP66-УХЛ1",
+    "367446": "ЩМП-ПРО-600х400х240-IP66-УХЛ1",
+    "367447": "ЩМП-ПРО-700х600х240-IP66-УХЛ1",
+    "367448": "ЩМП-ПРО-900х600х280-IP66-УХЛ1",
+    "367449": "ЩМП-ПРО-1200х600х280-IP66-УХЛ1",
+    "367450": "ЩМП-ПРО-1200х800х280-IP66-УХЛ1",
+    "367452": "ЩРн-СТД-15-284х350х115-IP41-УХЛ3",
+    "367453": "ЩРн-СТД-30-465х350х115-IP41-УХЛ3",
+    "367454": "ЩРн-СТД-45-645х350х115-IP41-УХЛ3",
+    "367455": "ЩРн-СТД-60-825х350х115-IP41-УХЛ3",
+    "367456": "ЩРн-СТД-90-0-645х700х115-IP41-УХЛ3",
+    "367457": "ЩРн-ПРО-15-285х350х115-IP66-УХЛ1",
+    "367458": "ЩРн-ПРО-30-465х350х115-IP66-УХЛ1",
+    "367459": "ЩРн-ПРО-45-645х350х115-IP66-УХЛ1",
+    "367460": "ЩРв-СТД-15-329х350х115-IP41-УХЛ3",
+    "367461": "ЩРв-СТД-30-510х350х115-IP41-УХЛ3",
+    "367462": "ЩРв-СТД-45-690х350х115-IP41-УХЛ3",
+    "367463": "ЩРв-СТД-60-870х350х115-IP41-УХЛ3",
+    "367464": "ЩРв-СТД-90-0-690х700х115-IP41-УХЛ3",
+    "379782": "Корпус пластиковый OptiBox Pro 8-NNR-IP40",
+    "379783": "Корпус пластиковый OptiBox Pro 8-NKR-IP40",
+    "379784": "Корпус пластиковый OptiBox Pro 8-VNR-IP40",
+    "379785": "Корпус пластиковый OptiBox Pro 8-VKR-IP40",
+    "379787": "Корпус пластиковый OptiBox Pro 12-NNR-IP40",
+    "379788": "Корпус пластиковый OptiBox Pro 12-NKR-IP40",
+    "379789": "Корпус пластиковый OptiBox Pro 12-VNR-IP40",
+    "379790": "Корпус пластиковый OptiBox Pro 12-VKR-IP40",
+    "379792": "Корпус пластиковый OptiBox Pro 18-NNR-IP40",
+    "379793": "Корпус пластиковый OptiBox Pro 18-NKR-IP40",
+    "379794": "Корпус пластиковый OptiBox Pro 18-VNR-IP40",
+    "379795": "Корпус пластиковый OptiBox Pro 18-VKR-IP40",
+    "379797": "Корпус пластиковый OptiBox Pro 24-NNR-IP40",
+    "379798": "Корпус пластиковый OptiBox Pro 24-NKR-IP40",
+    "379799": "Корпус пластиковый OptiBox Pro 24-VNR-IP40",
+    "379800": "Корпус пластиковый OptiBox Pro 24-VKR-IP40",
+    "379802": "Корпус пластиковый OptiBox Pro 36-NNR-IP40",
+    "379803": "Корпус пластиковый OptiBox Pro 36-NKR-IP40",
+    "379804": "Корпус пластиковый OptiBox Pro 36-VNR-IP40",
+    "379805": "Корпус пластиковый OptiBox Pro 36-VKR-IP40",
+    "379807": "Корпус пластиковый OptiBox Pro 48-NNR-IP40",
+    "379808": "Корпус пластиковый OptiBox Pro 48-NKR-IP40",
+    "379809": "Корпус пластиковый OptiBox Pro 48-VNR-IP40",
+    "379810": "Корпус пластиковый OptiBox Pro 48-VKR-IP40",
+    "379812": "Корпус пластиковый OptiBox Pro 60-NNR-IP40",
+    "379813": "Корпус пластиковый OptiBox Pro 60-NKR-IP40",
+    "379814": "Корпус пластиковый OptiBox Pro 60-VNR-IP40",
+    "379815": "Корпус пластиковый OptiBox Pro 60-VKR-IP40",
+    "379844": "Коннектор OptiBox Pro",
+    "389321": "Шина соединительная L1N, L2N, L3N 63А"
+  },
+  "meta": {
+    "apparatusCount": 26,
+    "familyCount": 9,
+    "enclosureCount": 56,
+    "catalogCount": 125,
+    "crossModuleCount": 8,
+    "insulatedBusbarCount": 12,
+    "standaloneBusbarCount": 44
+  }
+}

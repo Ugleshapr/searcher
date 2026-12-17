@@ -58,6 +58,15 @@ jobs:
       - name: OptiBox prices check
         run: node automation/optibox/extract_prices.mjs --check
 
+      - name: DIN calc, data and format tests
+        run: node --test tests/test_din_calc.mjs tests/test_din_data.mjs tests/test_din_format.mjs
+
+      - name: DIN prices check
+        run: node automation/din/extract_prices.mjs --check
+
+      - name: DIN modular catalog check
+        run: node automation/din/build_modular_catalog.mjs --check
+
   python-test:
     runs-on: ubuntu-latest
     steps:
@@ -82,3 +91,6 @@ jobs:
         run: python3 automation/optibox/build_data.py --check
       - name: Check OptiBox sectioning maps
         run: python3 automation/optibox/build_sectioning.py --check
+
+      - name: DIN data check
+        run: python3 automation/din/build_data.py --check

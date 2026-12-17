@@ -15,13 +15,16 @@ test('whatsnew parser: top release only, marker id, history preserved', async ()
   const releases = WhatsNew.parseReleases(md);
 
   assert.ok(releases.length > 10);
-  assert.equal(releases[0].id, '2026-12-whatsnew-theme');
-  assert.equal(releases[0].version, 'v2.5');
-  assert.equal(releases[0].title, 'Что нового, ТН ВЭД и обозначения');
+  assert.equal(releases[0].id, '2026-12-din-picker');
+  assert.equal(releases[0].version, 'v2.6');
+  assert.equal(releases[0].title, 'Подбор DIN-щита и COPY');
   assert.ok(releases[0].markdown.includes('### Что нового'));
-  assert.ok(!releases[0].markdown.includes('# v2.4'));
-  assert.equal(releases[1].version, 'v2.4');
-  assert.equal(releases[1].id, 'v2.4');
+  assert.ok(!releases[0].markdown.includes('# v2.5'));
+  assert.equal(releases[1].id, '2026-12-whatsnew-theme');
+  assert.equal(releases[1].version, 'v2.5');
+  assert.equal(releases[1].title, 'Что нового, ТН ВЭД и обозначения');
+  assert.equal(releases[2].version, 'v2.4');
+  assert.equal(releases[2].id, 'v2.4');
   assert.ok(releases.some(r => r.version === 'v2.3.22'));
 });
 
