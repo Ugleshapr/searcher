@@ -72,6 +72,25 @@ test('designation matcher highlights concrete values for 345046', () => {
   assert.equal(selected.filter(i => i >= 0).length, rows.length);
 });
 
+test('designation matcher exposes token ranges for hover mapping', () => {
+  const designations = loadGzipJson('web/src/addons/category_designations.json.gz');
+  const rows = designations.items['346060'].rows;
+  const productName =
+    'Выключатель вакууный OptiMat BB-MD-10-20/630-2-MB-11-2101000-1-1-CN0,5S-S-0 У3';
+  const { matchRowsDetailed } = require('../web/src/addons/designation-matcher.js');
+  const { selections, tokens } = matchRowsDetailed(rows, { productName, specs: [] });
+  assert.equal(selections.length, rows.length);
+  assert.ok(tokens.length >= 20);
+  const tokenTexts = tokens.map(t => productName.slice(t.start, t.end));
+  for (const expected of ['MD', '10', '20', '630', 'MB', '1', 'CN', '0,5', 'S', 'У3']) {
+    assert.ok(tokenTexts.includes(expected), `missing token ${expected}`);
+  }
+  for (const t of tokens) {
+    assert.ok(t.start >= 0 && t.end <= productName.length && t.start < t.end);
+    assert.ok(t.line < rows[t.row].lines.length);
+  }
+});
+
 test('designation matcher highlights all rows for 346789', () => {
   const designations = loadGzipJson('web/src/addons/category_designations.json.gz');
   const rows = designations.items['346060'].rows;

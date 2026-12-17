@@ -373,6 +373,57 @@
     body.scrollTop = 0;
   }
 
+  function bindDesignationHover(container) {
+    const root = container?.querySelector('.pm-designation');
+    if (!root) return;
+
+    const clearActive = () => {
+      root.querySelectorAll('.pm-des-part.is-active, .pm-des-option.is-active').forEach(el => {
+        el.classList.remove('is-active');
+      });
+    };
+
+    const activate = (row, line) => {
+      clearActive();
+      root.querySelectorAll(`.pm-des-part[data-row="${row}"][data-line="${line}"]`).forEach(el => {
+        el.classList.add('is-active');
+      });
+      root.querySelectorAll(`.pm-des-option[data-row="${row}"][data-line="${line}"]`).forEach(el => {
+        el.classList.add('is-active');
+      });
+    };
+
+    root.querySelectorAll('.pm-des-part').forEach(part => {
+      const row = part.dataset.row;
+      const line = part.dataset.line;
+      part.addEventListener('mouseenter', () => activate(row, line));
+      part.addEventListener('mouseleave', clearActive);
+      part.addEventListener('focus', () => activate(row, line));
+      part.addEventListener('blur', clearActive);
+      part.addEventListener('click', e => {
+        e.preventDefault();
+        if (part.classList.contains('is-active')) clearActive();
+        else activate(row, line);
+      });
+      part.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (part.classList.contains('is-active')) clearActive();
+          else activate(row, line);
+        }
+      });
+    });
+
+    root.querySelectorAll('.pm-des-option').forEach(opt => {
+      const row = opt.dataset.row;
+      const line = opt.dataset.line;
+      const hasToken = root.querySelector(`.pm-des-part[data-row="${row}"][data-line="${line}"]`);
+      if (!hasToken) return;
+      opt.addEventListener('mouseenter', () => activate(row, line));
+      opt.addEventListener('mouseleave', clearActive);
+    });
+  }
+
   function renderDesignation(container) {
     const des = _currentDesignation;
     if (!container) return;
@@ -382,27 +433,41 @@
     }
 
     if (Array.isArray(des.rows) && des.rows.length) {
-      const selections = window.DesignationMatcher?.matchRows
-        ? window.DesignationMatcher.matchRows(des.rows, {
-            productName: _currentData?.name || '',
+      const productName = _currentData?.name || `Товар ${_currentData?.art || ''}`;
+      const detailed = window.DesignationMatcher?.matchRowsDetailed
+        ? window.DesignationMatcher.matchRowsDetailed(des.rows, {
+            productName,
             specs: _currentSpecRows || [],
           })
-        : des.rows.map(() => -1);
+        : { selections: des.rows.map(() => -1), tokens: [] };
+      const tokens = Array.isArray(detailed.tokens) ? detailed.tokens : [];
+
+      let nameHtml = '';
+      let pos = 0;
+      for (const token of tokens) {
+        if (
+          token.start < pos ||
+          token.end <= token.start ||
+          token.end > productName.length
+        ) {
+          continue;
+        }
+        nameHtml += escapeHTML(productName.slice(pos, token.start));
+        nameHtml += `<span class="pm-des-part" role="button" tabindex="0" data-row="${token.row}" data-line="${token.line}">${escapeHTML(productName.slice(token.start, token.end))}</span>`;
+        pos = token.end;
+      }
+      nameHtml += escapeHTML(productName.slice(pos));
 
       const rowsHtml = des.rows.map((row, ri) => {
-        const selectedIndex = Number.isInteger(selections[ri]) ? selections[ri] : -1;
         const lines = Array.isArray(row.lines) ? row.lines : [];
-        const hasSelected = selectedIndex >= 0;
         const optionsHtml = lines.map((line, li) => {
-          const selected = li === selectedIndex;
-          return `
-            <div class="pm-des-option${selected ? ' is-selected' : ''}">
-              ${selected ? '<span class="pm-des-mark" aria-hidden="true"></span>' : ''}
-              <span class="pm-des-text">${escapeHTML(line.t || '')}</span>
-            </div>`;
+          const separator = li < lines.length - 1
+            ? '<span class="pm-des-sep" aria-hidden="true">·</span>'
+            : '';
+          return `<span class="pm-des-option" data-row="${ri}" data-line="${li}">${escapeHTML(line.t || '')}</span>${separator}`;
         }).join('');
         return `
-          <div class="pm-des-row${hasSelected ? ' has-selected' : ''}">
+          <div class="pm-des-row" data-row="${ri}">
             <div class="pm-des-label">${escapeHTML(row.label || '')}</div>
             <div class="pm-des-options">${optionsHtml}</div>
           </div>`;
@@ -413,13 +478,17 @@
         : '';
       container.innerHTML = `
         <div class="pm-designation">
-          ${des.intro ? `<div class="pm-des-intro">${escapeHTML(des.intro)}</div>` : ''}
-          <div class="pm-des-list">${rowsHtml}</div>
+          <div class="pm-des-head">
+            <div class="pm-des-caption">Наименование</div>
+            <div class="pm-des-name">${nameHtml}</div>
+          </div>
+          <div class="pm-des-plain">${rowsHtml}</div>
           ${safeFallback ? `<details class="pm-des-more">
             <summary>Дополнительные таблицы</summary>
             <div class="pm-des-html">${safeFallback}</div>
           </details>` : ''}
         </div>`;
+      bindDesignationHover(container);
       return;
     }
 

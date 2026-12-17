@@ -290,8 +290,30 @@
    * Возвращает Map(rowIndex -> selectedLineIndex) только если удалось уверенно
    * сопоставить большинство строк с опциями.
    */
+  function buildCodeIndex(value) {
+    const original = String(value ?? '');
+    let code = '';
+    const map = [];
+    for (let i = 0; i < original.length; i++) {
+      const norm = codeNorm(original[i]).replace(/[^A-ZА-Я0-9]/g, '');
+      for (const ch of norm) {
+        code += ch;
+        map.push(i);
+      }
+    }
+    return { original, code, map };
+  }
+
+  /**
+   * Последовательная расшифровка по коду изделия.
+   * Опции в таблицах в основном идут в том же порядке, что и разряды обозначения
+   * (например, BB-MD-10-20/630-2-FX-20-1101000-3-0-TM0S-S-0 У3).
+   * Возвращает Map(rowIndex -> {lineIndex, start, end}) только если удалось уверенно
+   * сопоставить большинство строк с опциями. start/end — позиции в исходном наименовании.
+   */
   function matchSequential(rows, productName) {
-    const codeStr = toAlnum(productName);
+    const codeInfo = buildCodeIndex(productName);
+    const codeStr = codeInfo.code;
     if (!codeStr) return null;
 
     const sequence = [];
@@ -322,10 +344,13 @@
         }
       }
       if (!best) {
-        picked.set(item.rowIndex, -1);
+        picked.set(item.rowIndex, { lineIndex: -1, start: -1, end: -1 });
         continue;
       }
-      picked.set(item.rowIndex, best.idxLine);
+      const normEnd = best.idx + best.code.length - 1;
+      const start = codeInfo.map[best.idx];
+      const end = codeInfo.map[normEnd] + 1;
+      picked.set(item.rowIndex, { lineIndex: best.idxLine, start, end });
       pos = best.idx + best.code.length;
       matched += 1;
     }
@@ -334,21 +359,13 @@
     return picked;
   }
 
-  function matchRows(rows, { productName = '', specs = [] } = {}) {
-    const list = rows || [];
-    const ctx = {
-      tokens: tokenizeProductName(productName),
-      nameWords: new Set(words(productName)),
-    };
-    const specList = buildSpecs(specs);
+  function resolveSelections(list, specList, ctx, sequential) {
     const scoredSelections = list.map(row => selectOption(row, specList, ctx));
-    const sequential = matchSequential(list, productName);
-
     return list.map((row, i) => {
       const lines = Array.isArray(row?.lines) ? row.lines : [];
       if (sequential && sequential.has(i)) {
-        const seqIdx = sequential.get(i);
-        if (seqIdx >= 0) return seqIdx;
+        const seq = sequential.get(i);
+        if (seq.lineIndex >= 0) return seq.lineIndex;
       }
       if (scoredSelections[i] >= 0) return scoredSelections[i];
       // Строка без альтернатив — отмечаем единственный вариант, если это не примечание.
@@ -359,5 +376,43 @@
     });
   }
 
-  return { matchRows, codeNorm, textNorm, words, tokenizeProductName };
+  function matchRowsDetailed(rows, { productName = '', specs = [] } = {}) {
+    const list = rows || [];
+    const ctx = {
+      tokens: tokenizeProductName(productName),
+      nameWords: new Set(words(productName)),
+    };
+    const specList = buildSpecs(specs);
+    const sequential = matchSequential(list, productName);
+    const selections = resolveSelections(list, specList, ctx, sequential);
+
+    const rawTokens = [];
+    if (sequential) {
+      for (const [rowIndex, info] of sequential.entries()) {
+        if (info && info.lineIndex >= 0 && info.start >= 0 && info.end > info.start) {
+          rawTokens.push({
+            row: rowIndex,
+            line: info.lineIndex,
+            start: info.start,
+            end: info.end,
+          });
+        }
+      }
+    }
+    rawTokens.sort((a, b) => a.start - b.start || b.end - a.end);
+    const tokens = [];
+    let lastEnd = -1;
+    for (const token of rawTokens) {
+      if (token.start < lastEnd) continue;
+      tokens.push(token);
+      lastEnd = token.end;
+    }
+    return { selections, tokens };
+  }
+
+  function matchRows(rows, options = {}) {
+    return matchRowsDetailed(rows, options).selections;
+  }
+
+  return { matchRows, matchRowsDetailed, codeNorm, textNorm, words, tokenizeProductName };
 });
