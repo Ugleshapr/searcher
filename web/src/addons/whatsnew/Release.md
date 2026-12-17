@@ -1,5 +1,5 @@
 <!-- whatsnew-id: 2026-12-din-picker -->
-# v2.6 — Подбор DIN-щита и COPY
+# v2.6.2 — Подбор DIN-щита и COPY
 
 ### Что нового
 

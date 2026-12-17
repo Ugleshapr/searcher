@@ -16,7 +16,7 @@ test('whatsnew parser: top release only, marker id, history preserved', async ()
 
   assert.ok(releases.length > 10);
   assert.equal(releases[0].id, '2026-12-din-picker');
-  assert.equal(releases[0].version, 'v2.6');
+  assert.equal(releases[0].version, 'v2.6.2');
   assert.equal(releases[0].title, 'Подбор DIN-щита и COPY');
   assert.ok(releases[0].markdown.includes('### Что нового'));
   assert.ok(!releases[0].markdown.includes('# v2.5'));
