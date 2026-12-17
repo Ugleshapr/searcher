@@ -1,175 +1,291 @@
+const SEEN_KEY = 'whatsnew_seen_id';
+
+function escHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function inlineMarkdown(text) {
+  let html = escHtml(text);
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  html = html.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+  );
+  return html;
+}
+
+function renderMarkdown(markdown) {
+  const lines = String(markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let inList = false;
+  let paragraph = [];
+
+  const closeList = () => {
+    if (inList) {
+      out.push('</ul>');
+      inList = false;
+    }
+  };
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    out.push(`<p>${paragraph.join(' ')}</p>`);
+    paragraph = [];
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+
+    if (!line) {
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
+    if (/^<!--.*-->$/.test(line)) continue;
+
+    const heading = line.match(/^(#{2,4})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      closeList();
+      const level = Math.min(4, Math.max(3, heading[1].length));
+      out.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`);
+      continue;
+    }
+
+    const listItem = line.match(/^[-*]\s+(.+)$/);
+    if (listItem) {
+      flushParagraph();
+      if (!inList) {
+        out.push('<ul>');
+        inList = true;
+      }
+      out.push(`<li>${inlineMarkdown(listItem[1])}</li>`);
+      continue;
+    }
+
+    closeList();
+    paragraph.push(inlineMarkdown(line));
+  }
+
+  flushParagraph();
+  closeList();
+  return out.join('');
+}
+
+function parseReleases(markdown) {
+  const lines = String(markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const releases = [];
+  let pendingId = '';
+  let current = null;
+
+  const pushCurrent = () => {
+    if (!current) return;
+    const fullTitle = current.title.trim();
+    const versionMatch = fullTitle.match(/\bv\d+(?:\.\d+)*\b/i);
+    const version = versionMatch ? versionMatch[0] : '';
+    const title = version
+      ? fullTitle.replace(/^v\d+(?:\.\d+)*\s*[—–-]\s*/i, '').trim() || fullTitle
+      : fullTitle;
+    const id = current.id || (version ? version.toLowerCase() : `release-${releases.length + 1}`);
+    releases.push({
+      id,
+      version,
+      title,
+      fullTitle,
+      markdown: current.lines.join('\n').trim(),
+    });
+    current = null;
+  };
+
+  for (const line of lines) {
+    const marker = line.match(/^\s*<!--\s*whatsnew-id:\s*([A-Za-z0-9._-]+)\s*-->\s*$/i);
+    if (marker) {
+      pendingId = marker[1];
+      continue;
+    }
+
+    const heading = line.match(/^#\s+(.+?)\s*$/);
+    if (heading) {
+      pushCurrent();
+      current = { id: pendingId, title: heading[1], lines: [] };
+      pendingId = '';
+      continue;
+    }
+
+    if (current) current.lines.push(line);
+  }
+
+  pushCurrent();
+  return releases.filter(release => release.title);
+}
+
 export class WhatsNew {
+  static parseReleases = parseReleases;
+  static renderMarkdown = renderMarkdown;
+
   constructor(appVersion) {
     this.appVersion = appVersion;
-    this.storageKey = `v_whatsnew_${appVersion}`;
-    this.triedAutoShow = false;
+    this.btn = null;
+    this.modalEl = null;
+    this.modal = null;
+    this.releases = null;
+    this.loadPromise = null;
+    this.seenId = '';
   }
 
-  isCopyActive() {
+  getReleaseUrl() {
+    return `src/addons/whatsnew/Release.md?v=${encodeURIComponent(this.appVersion || '0')}`;
+  }
+
+  async loadReleases() {
+    if (this.releases) return this.releases;
+    if (this.loadPromise) return this.loadPromise;
+
+    this.loadPromise = (async () => {
+      const res = await fetch(this.getReleaseUrl(), { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Release notes not found: ${res.status}`);
+      const markdown = await res.text();
+      this.releases = parseReleases(markdown);
+      return this.releases;
+    })();
+
     try {
-      if (window.CopyMode && typeof window.CopyMode.isOn === 'function') {
-        return !!window.CopyMode.isOn();
-      }
-    } catch {
-      return false;
+      return await this.loadPromise;
+    } catch (err) {
+      console.warn('[WhatsNew]', err);
+      this.releases = [];
+      return this.releases;
+    } finally {
+      this.loadPromise = null;
     }
-    return document.body.classList.contains('copy-mode');
   }
 
-  isFilterActive() {
+  readSeenId() {
     try {
-      if (window.FilterPanel && typeof window.FilterPanel.isActive === 'function') {
-        return !!window.FilterPanel.isActive();
-      }
+      return localStorage.getItem(SEEN_KEY) || '';
     } catch {
-      return false;
+      return '';
     }
-    return document.body.classList.contains('is-filter-mode');
   }
 
-  mdToHtml(md) {
-    const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    
-    md = md.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, (m, t, u) => 
-      `<a href="${u}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`
+  markSeen(id) {
+    this.seenId = id;
+    try {
+      localStorage.setItem(SEEN_KEY, id);
+    } catch {}
+  }
+
+  updateButton() {
+    const btn = this.btn;
+    if (!btn) return;
+
+    const latest = this.releases?.[0];
+    const isUnread = !!(latest && this.seenId !== latest.id);
+    btn.hidden = false;
+    btn.classList.toggle('is-unread', isUnread);
+    btn.title = isUnread ? 'Что нового — есть обновления' : 'Что нового';
+    btn.setAttribute(
+      'aria-label',
+      isUnread ? 'Что нового — есть обновления' : 'Что нового'
     );
-    md = md.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    md = md.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    md = md.replace(/^###\s*(.+)$/gm, '<h3 class="mt-1 mb-3">$1</h3>');
-    md = md.replace(/^####\s*(.+)$/gm, '<h5 class="mt-3 mb-2">$1</h5>');
+  }
 
-    const lines = md.split(/\r?\n/);
-    let out = [], inList = false;
-    
-    for (const line of lines) {
-      const m = line.match(/^-\s*(.+)/);
-      if (m) {
-        if (!inList) { out.push('<ul class="mb-0">'); inList = true; }
-        out.push(`<li>${m[1]}</li>`);
+  renderRelease(release) {
+    const badge = document.getElementById('whatsnewVersionBadge');
+    const title = document.getElementById('whatsnewTitle');
+    const body = document.getElementById('whatsnewBody');
+    const history = document.getElementById('whatsnewHistory');
+    const historyList = document.getElementById('whatsnewHistoryList');
+
+    if (badge) badge.textContent = release.version || 'NEW';
+    if (title) title.textContent = release.title;
+    if (body) {
+      body.innerHTML = `<div class="whatsnew-content">${renderMarkdown(release.markdown)}</div>`;
+    }
+
+    const previous = (this.releases || []).slice(1);
+    if (historyList && history) {
+      if (!previous.length) {
+        history.hidden = true;
+        historyList.innerHTML = '';
       } else {
-        if (inList) { out.push('</ul>'); inList = false; }
-        if (line.trim()) out.push(`<p class="mb-2">${line}</p>`);
-        else out.push('<br>');
+        history.hidden = false;
+        historyList.innerHTML = previous
+          .map(
+            item => `
+              <details class="whatsnew-history__item">
+                <summary>
+                  <span class="whatsnew-history__version">${escHtml(item.version || '—')}</span>
+                  <span class="whatsnew-history__title">${escHtml(item.title)}</span>
+                </summary>
+                <div class="whatsnew-history__content whatsnew-content">
+                  ${renderMarkdown(item.markdown)}
+                </div>
+              </details>`
+          )
+          .join('');
       }
     }
-    if (inList) out.push('</ul>');
-    return out.join('');
   }
 
-  async loadMarkdown(version) {
-  const url = `src/addons/whatsnew/Release.md?v=${encodeURIComponent(this.appVersion)}`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Release notes not found: ${url}`);
-  return res.text();
-}
-
-  parseTitle(md) {
-    const m = md.match(/^#\s*(.+)$/m);
-    return m ? m[1].trim() : '';
-  }
-
-  setModalContent(version, title, html) {
-    const v = document.getElementById('whatsnewVersionBadge');
-    const t = document.getElementById('whatsnewTitle');
-    const b = document.getElementById('whatsnewBody');
-    if (v) v.textContent = version;
-    if (t) t.textContent = title;
-    if (b) b.innerHTML = html;
-  }
-
-  async open(auto = false) {
-    if (!this.appVersion) return;
-    if (this.isFilterActive() || this.isCopyActive()) return;
-
-    let title, html;
-    try {
-      const md = await this.loadMarkdown(this.appVersion);
-      title = this.parseTitle(md);
-      const cleaned = md.replace(/^#\s*(.+)$/m, '');
-      html = this.mdToHtml(cleaned);
-    } catch {
-      title = 'Примечания к выпуску';
-      html = '<p>Не удалось загрузить заметки о выпуске.</p>';
+  async open() {
+    await this.loadReleases();
+    const latest = this.releases?.[0];
+    if (!latest) {
+      const badge = document.getElementById('whatsnewVersionBadge');
+      const title = document.getElementById('whatsnewTitle');
+      const body = document.getElementById('whatsnewBody');
+      if (badge) badge.textContent = '—';
+      if (title) title.textContent = 'Что нового';
+      if (body) {
+        body.innerHTML =
+          '<div class="whatsnew-content"><p>Не удалось загрузить заметки о выпуске.</p></div>';
+      }
+      const history = document.getElementById('whatsnewHistory');
+      if (history) history.hidden = true;
+    } else {
+      this.renderRelease(latest);
+      this.markSeen(latest.id);
+      this.updateButton();
     }
 
-    this.setModalContent(this.appVersion, title, html);
+    if (!this.modal) return;
+    this.modal.show();
+  }
+
+  init() {
+    this.btn = document.getElementById('whatsNewBtn');
+    this.seenId = this.readSeenId();
 
     const modalEl = document.getElementById('whatsnewModal');
-    if (!modalEl) return;
+    this.modalEl = modalEl;
+    if (modalEl && window.bootstrap?.Modal) {
+      this.modal = window.bootstrap.Modal.getOrCreateInstance(modalEl, {
+        backdrop: true,
+        keyboard: true,
+        focus: true,
+      });
 
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl, {
-      backdrop: true,
-      keyboard: true,
-      focus: true
+      const hide = () => this.modal?.hide();
+      document.getElementById('whatsnewOkBtn')?.addEventListener('click', hide);
+      document.getElementById('whatsnewCloseX')?.addEventListener('click', hide);
+    }
+
+    this.btn?.addEventListener('click', () => {
+      this.open();
     });
 
-    modal.show();
-
-    modalEl.addEventListener('hidden.bs.modal', () => {
-      try {
-        modal.dispose?.();
-      } catch {}
-      document.body.classList.remove('modal-open');
-      document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
-    }, { once: true });
-
-    const done = () => modal.hide();
-
-    const ok = document.getElementById('whatsnewOkBtn');
-    const x = document.getElementById('whatsnewCloseX');
-    if (ok) ok.onclick = done;
-    if (x) x.onclick = done;
-
-    if (auto) {
-      try {
-        localStorage.setItem(`${this.storageKey}${this.appVersion}`, '1');
-      } catch {}
-    }
-  }
-
-  maybeAutoShow() {
-    if (this.triedAutoShow) return;
-    this.triedAutoShow = true;
-
-    if (!this.appVersion) return;
-
-    try {
-      if (localStorage.getItem(`${this.storageKey}${this.appVersion}`)) return;
-    } catch {}
-
-    if (this.isFilterActive() || this.isCopyActive()) return;
-
-    this.open(true);
-  }
-
-  setupListeners() {
-    // Автопоказ при первом рендере результатов
-    document.addEventListener('results:rendered', () => {
-      if (this.triedAutoShow) return;
-      this.triedAutoShow = true;
-      this.maybeAutoShow();
-    }, { once: true });
-  }
-
-  checkVersionChange() {
-    const cur = this.appVersion;
-    const KEY = 'app:lastVersion';
-    const FLAG = `reloaded-for:${cur}`;
-
-    try {
-      const prev = localStorage.getItem(KEY);
-      const already = sessionStorage.getItem(FLAG) === '1';
-
-      if (cur && prev && prev !== cur && !already) {
-        sessionStorage.setItem(FLAG, '1');
-        location.reload();
-        return;
-      }
-
-      if (cur && (!prev || prev !== cur)) {
-        localStorage.setItem(KEY, cur);
-      }
-    } catch {}
+    return this.loadReleases().then(() => {
+      this.updateButton();
+      return this.releases;
+    });
   }
 }
-

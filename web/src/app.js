@@ -2,7 +2,7 @@ import { Normalizer } from './modules/core/Normalizer.js?v=V2.3.22';
 import { DataLoader } from './modules/core/DataLoader.js';
 import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.3.22';
 import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.4.0';
-import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.2';
+import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.5.0';
 import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.3.3';
 import { PriceMenu } from './addons/PriceMenu.js?v=V2.4.2';
 import { debounce } from './modules/utils/helpers.js';
@@ -1126,8 +1126,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.App = new PriceListSearchApp();
   window.App.exposeGlobalAPI();
   const whatsNew = new WhatsNew(APP_VERSION);
-  whatsNew.checkVersionChange();
-  whatsNew.setupListeners();
+  whatsNew.init();
   window.App.whatsNew = whatsNew; // сохраняем для доступа
   initAppVersionGuard(APP_VERSION);
   if (typeof setupFilterAddon === 'function') setupFilterAddon();

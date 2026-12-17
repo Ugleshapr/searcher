@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-app-version="V2.4.5" data-color-scheme="light">
+<html lang="ru" data-app-version="V2.5.0" data-color-scheme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -34,12 +34,13 @@
       rel="stylesheet"
     />
 
-    <link rel="stylesheet" href="style.css?v=V2.4.2" />
+    <link rel="stylesheet" href="style.css?v=V2.5.0" />
     <link
       rel="stylesheet"
       href="src/addons/catalog/catalog.css?v=V2.1"
     />
-    <link rel="stylesheet" href="src/addons/product-modal.css?v=V2.4.5" />
+    <link rel="stylesheet" href="src/addons/product-modal.css?v=V2.5.0" />
+    <link rel="stylesheet" href="src/addons/whatsnew/whatsnew.css?v=V2.5.0" />
 
     <!-- Иконки -->
     <link rel="icon" href="favicon.ico?v=stg-1" sizes="any" />
@@ -106,25 +107,42 @@
 
               <button
                 type="button"
-                id="themeToggleBtn"
-                class="theme-toggle-btn"
-                title="Переключить тему (светлая / тёмная)"
-                aria-label="Переключить тему"
+                id="whatsNewBtn"
+                class="whatsnew-btn"
+                aria-label="Что нового"
+                title="Что нового"
+                hidden
               >
-                <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="5"></circle>
-                  <line x1="12" y1="1" x2="12" y2="3"></line>
-                  <line x1="12" y1="21" x2="12" y2="23"></line>
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                  <line x1="1" y1="12" x2="3" y2="12"></line>
-                  <line x1="21" y1="12" x2="23" y2="12"></line>
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-                </svg>
-                <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                </svg>
+                <span class="whatsnew-btn__icon" aria-hidden="true">
+                  <svg
+                    class="whatsnew-btn__spark"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"></path>
+                    <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"></path>
+                  </svg>
+                  <span class="whatsnew-btn__dot"></span>
+                </span>
+                <span class="whatsnew-btn__label">Что нового</span>
+                <span class="whatsnew-btn__info" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="8.5"></circle>
+                    <line x1="12" y1="11" x2="12" y2="16"></line>
+                    <circle cx="12" cy="8" r="0.9" fill="currentColor" stroke="none"></circle>
+                  </svg>
+                </span>
               </button>
 
               <button
@@ -182,6 +200,28 @@
       <!-- ВЫПАДАЮЩЕЕ МЕНЮ НАСТРОЕК -->
       <div id="settingsMenu" class="settings-menu" hidden>
         <div class="settings-menu-header">Настройки</div>
+
+        <div class="settings-menu-row settings-menu-row--theme">
+          <span class="settings-menu-label">Тема</span>
+          <div class="theme-segmented" role="group" aria-label="Тема интерфейса">
+            <button
+              type="button"
+              class="theme-segmented__option"
+              data-theme-choice="light"
+              aria-pressed="false"
+            >
+              Светлая
+            </button>
+            <button
+              type="button"
+              class="theme-segmented__option"
+              data-theme-choice="dark"
+              aria-pressed="false"
+            >
+              Тёмная
+            </button>
+          </div>
+        </div>
 
         <div class="settings-menu-row">
           <label for="accentColorInput" class="settings-menu-label"
@@ -386,12 +426,12 @@
     <script src="src/addons/rzd-search.js?v=2.0"></script>
     <script src="src/addons/catalog/catalog-addon.js?v=2.0"></script>
     <script src="src/addons/spec-normalizer.js?v=2.0"></script>
-    <script src="src/addons/product-meta.js?v=V2.4.5"></script>
-    <script src="src/addons/designation-matcher.js?v=V2.4.5"></script>
-    <script src="src/addons/product-modal.js?v=V2.4.5"></script>
+    <script src="src/addons/product-meta.js?v=V2.5.0"></script>
+    <script src="src/addons/designation-matcher.js?v=V2.5.0"></script>
+    <script src="src/addons/product-modal.js?v=V2.5.0"></script>
     <script src="src/addons/spec-preview.js?v=V2.3.5"></script>
-    <script type="module" src="./src/app.js?v=V2.4.2"></script>
-    <script src="src/modules/utils/settings.js?v=V2.1"></script>
+    <script type="module" src="./src/app.js?v=V2.5.0"></script>
+    <script src="src/modules/utils/settings.js?v=V2.5.0"></script>
     <script src="src/addons/filter-addon.js?v=2.0"></script>
     <script src="src/addons/filter-range.js?v=2.0"></script>
     <script src="src/addons/filter-panel.js?v=2.0"></script>
@@ -400,25 +440,49 @@
 
     <!-- Modal: Что нового -->
     <div class="modal fade" id="whatsnewModal" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-        <div class="modal-content border-0 shadow-lg">
-          <div class="modal-header">
-            <h5 class="modal-title d-flex align-items-center gap-2">
-              <span class="badge text-bg-primary" id="whatsnewVersionBadge"
+      <div
+        class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"
+        role="document"
+      >
+        <div class="modal-content whatsnew-modal">
+          <div class="modal-header whatsnew-modal__header">
+            <div class="whatsnew-modal__heading">
+              <span class="whatsnew-modal__badge" id="whatsnewVersionBadge"
                 >v0.0.0</span
               >
-              <span id="whatsnewTitle">Что нового</span>
-            </h5>
+              <h5 class="modal-title whatsnew-modal__title" id="whatsnewTitle">
+                Что нового
+              </h5>
+            </div>
             <button
               type="button"
-              class="btn-close"
+              class="whatsnew-modal__close"
               id="whatsnewCloseX"
               aria-label="Закрыть"
-            ></button>
+            >
+              ×
+            </button>
           </div>
-          <div class="modal-body" id="whatsnewBody">Загрузка заметок…</div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-primary" id="whatsnewOkBtn">
+          <div class="modal-body whatsnew-modal__body">
+            <div id="whatsnewBody">
+              <div class="whatsnew-content">
+                <p>Загрузка заметок…</p>
+              </div>
+            </div>
+            <details class="whatsnew-history" id="whatsnewHistory" hidden>
+              <summary>История версий</summary>
+              <div
+                class="whatsnew-history__list"
+                id="whatsnewHistoryList"
+              ></div>
+            </details>
+          </div>
+          <div class="modal-footer whatsnew-modal__footer">
+            <button
+              type="button"
+              class="whatsnew-modal__ok"
+              id="whatsnewOkBtn"
+            >
               Понятно
             </button>
           </div>

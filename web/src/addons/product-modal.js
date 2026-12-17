@@ -361,6 +361,7 @@
 
     const body = _modalEl.querySelector('#pmBody');
     if (!body) return;
+    body.classList.remove('pm-body--designation');
 
     if (tab === 'specs') {
       const searchInput = _modalEl.querySelector('#pmSearchInput');
@@ -376,6 +377,8 @@
   function bindDesignationHover(container) {
     const root = container?.querySelector('.pm-designation');
     if (!root) return;
+    const scrollArea = root.querySelector('.pm-des-scroll');
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 
     const clearActive = () => {
       root.querySelectorAll('.pm-des-part.is-active, .pm-des-option.is-active').forEach(el => {
@@ -383,33 +386,48 @@
       });
     };
 
-    const activate = (row, line) => {
+    const activate = (row, line, scrollToOption = false) => {
       clearActive();
       root.querySelectorAll(`.pm-des-part[data-row="${row}"][data-line="${line}"]`).forEach(el => {
         el.classList.add('is-active');
       });
-      root.querySelectorAll(`.pm-des-option[data-row="${row}"][data-line="${line}"]`).forEach(el => {
-        el.classList.add('is-active');
-      });
+      const options = root.querySelectorAll(`.pm-des-option[data-row="${row}"][data-line="${line}"]`);
+      options.forEach(el => el.classList.add('is-active'));
+
+      if (scrollToOption && scrollArea && options.length) {
+        const option = options[0];
+        const areaRect = scrollArea.getBoundingClientRect();
+        const optRect = option.getBoundingClientRect();
+        const pad = 18;
+        if (optRect.top < areaRect.top + pad || optRect.bottom > areaRect.bottom - pad) {
+          const centered = scrollArea.scrollTop
+            + (optRect.top - areaRect.top)
+            - (scrollArea.clientHeight - optRect.height) / 2;
+          scrollArea.scrollTo({
+            top: Math.max(0, centered),
+            behavior: reduceMotion ? 'auto' : 'smooth',
+          });
+        }
+      }
     };
 
     root.querySelectorAll('.pm-des-part').forEach(part => {
       const row = part.dataset.row;
       const line = part.dataset.line;
-      part.addEventListener('mouseenter', () => activate(row, line));
+      part.addEventListener('mouseenter', () => activate(row, line, true));
       part.addEventListener('mouseleave', clearActive);
-      part.addEventListener('focus', () => activate(row, line));
+      part.addEventListener('focus', () => activate(row, line, true));
       part.addEventListener('blur', clearActive);
       part.addEventListener('click', e => {
         e.preventDefault();
         if (part.classList.contains('is-active')) clearActive();
-        else activate(row, line);
+        else activate(row, line, true);
       });
       part.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           if (part.classList.contains('is-active')) clearActive();
-          else activate(row, line);
+          else activate(row, line, true);
         }
       });
     });
@@ -419,7 +437,7 @@
       const line = opt.dataset.line;
       const hasToken = root.querySelector(`.pm-des-part[data-row="${row}"][data-line="${line}"]`);
       if (!hasToken) return;
-      opt.addEventListener('mouseenter', () => activate(row, line));
+      opt.addEventListener('mouseenter', () => activate(row, line, false));
       opt.addEventListener('mouseleave', clearActive);
     });
   }
@@ -427,6 +445,7 @@
   function renderDesignation(container) {
     const des = _currentDesignation;
     if (!container) return;
+    container.classList.remove('pm-body--designation');
     if (!des) {
       container.innerHTML = '<div class="pm-empty-state">Обозначения не найдены</div>';
       return;
@@ -476,17 +495,20 @@
       const safeFallback = des.html && window.ProductMeta?.sanitizeHtml
         ? window.ProductMeta.sanitizeHtml(des.html)
         : '';
+      container.classList.add('pm-body--designation');
       container.innerHTML = `
         <div class="pm-designation">
           <div class="pm-des-head">
             <div class="pm-des-caption">Наименование</div>
             <div class="pm-des-name">${nameHtml}</div>
           </div>
-          <div class="pm-des-plain">${rowsHtml}</div>
-          ${safeFallback ? `<details class="pm-des-more">
-            <summary>Дополнительные таблицы</summary>
-            <div class="pm-des-html">${safeFallback}</div>
-          </details>` : ''}
+          <div class="pm-des-scroll">
+            <div class="pm-des-plain">${rowsHtml}</div>
+            ${safeFallback ? `<details class="pm-des-more">
+              <summary>Дополнительные таблицы</summary>
+              <div class="pm-des-html">${safeFallback}</div>
+            </details>` : ''}
+          </div>
         </div>`;
       bindDesignationHover(container);
       return;
@@ -596,6 +618,7 @@
     if (toolbarReset) toolbarReset.hidden = false;
 
     const body = _modalEl.querySelector('#pmBody');
+    body.classList.remove('pm-body--designation');
     body.innerHTML = '<div class="pm-empty-state">Загружаю параметры…</div>';
 
     // Открываем модалку

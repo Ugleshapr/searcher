@@ -22,9 +22,18 @@
     }
   };
 
+  const syncThemeSwitch = theme => {
+    document.querySelectorAll('.theme-segmented__option').forEach(option => {
+      const active = option.dataset.themeChoice === theme;
+      option.classList.toggle('is-active', active);
+      option.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  };
+
   const loadStoredTheme = () => {
     const saved = localStorage.getItem(THEME_KEY) || 'light';
     applyTheme(saved);
+    syncThemeSwitch(saved);
     return saved;
   };
 
@@ -136,24 +145,6 @@
     loadStoredRelaxed(appSettings);
     loadStoredOpresh(appSettings);
 
-    const themeToggleBtn = $('themeToggleBtn');
-    if (themeToggleBtn) {
-      themeToggleBtn.title = currentTheme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
-      themeToggleBtn.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme') || 'light';
-        const next = current === 'dark' ? 'light' : 'dark';
-        applyTheme(next);
-        localStorage.setItem(THEME_KEY, next);
-        if (!localStorage.getItem(COLOR_KEY)) {
-          const hex = defaultColorForTheme(next);
-          applyColor(hex);
-          const colorInput = $('accentColorInput');
-          if (colorInput) colorInput.value = hex;
-        }
-        themeToggleBtn.title = next === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
-      });
-    }
-
     const btn = $('settingsBtn');
     const menu = $('settingsMenu');
     if (!btn || !menu) return;
@@ -162,12 +153,27 @@
     const applyBtn = $('accentColorApply');
     const resetBtn = $('accentColorReset');
     const errorEl = $('accentColorError');
+    const themeOptions = menu.querySelectorAll('.theme-segmented__option');
     const artCheckbox = $('addArtLabel');
     const relaxedCheckbox = $('relaxedSearch');
     const opreshCheckbox = $('opreshMode');
 
     if (input) input.value = currentColor;
     if (errorEl) errorEl.textContent = '';
+
+    themeOptions.forEach(option => {
+      option.addEventListener('click', () => {
+        const next = option.dataset.themeChoice === 'dark' ? 'dark' : 'light';
+        applyTheme(next);
+        syncThemeSwitch(next);
+        localStorage.setItem(THEME_KEY, next);
+        if (!localStorage.getItem(COLOR_KEY)) {
+          const hex = defaultColorForTheme(next);
+          applyColor(hex);
+          if (input) input.value = hex;
+        }
+      });
+    });
 
     if (artCheckbox) {
       artCheckbox.checked = !!appSettings.addArtLabel;
@@ -228,6 +234,9 @@
           defaultColorForTheme(
             document.documentElement.getAttribute('data-theme') || 'light'
           );
+      syncThemeSwitch(
+        document.documentElement.getAttribute('data-theme') || 'light'
+      );
       if (artCheckbox) artCheckbox.checked = !!appSettings.addArtLabel;
       if (relaxedCheckbox)
         relaxedCheckbox.checked = !!appSettings.relaxedSearch;
