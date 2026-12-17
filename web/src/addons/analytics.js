@@ -9,6 +9,15 @@
   const STORAGE_KEY = 'keaz_analytics_uid';
   const UID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
+  function isBotLike() {
+    try {
+      if (navigator.webdriver === true) return true;
+    } catch (_) {}
+    const ua = String(navigator.userAgent || '');
+    if (!ua) return true;
+    return /bot|crawler|spider|slurp|headless|puppeteer|playwright|selenium|phantomjs|python|curl|wget|httpclient|node-fetch|axios|okhttp|go-http-client|java\//i.test(ua);
+  }
+
   function generateId() {
     try {
       if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
@@ -28,6 +37,7 @@
     // Считаем только production по HTTPS; dev-превью и локальный запуск не учитываем.
     if (location.protocol !== 'https:') return;
     if (/(?:^|\/)dev(?:\/|$)/.test(location.pathname)) return;
+    if (isBotLike()) return;
 
     let uid = '';
     try {
