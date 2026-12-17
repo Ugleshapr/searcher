@@ -6,6 +6,10 @@
   let _allGroups = [];
   let _specMap = null;
   let _valuesCache = null;
+  let _currentSpecRows = [];
+  let _currentDesignation = null;
+  let _currentTnved = '';
+  let _activeTab = 'specs';
 
   const escapeHTML = s => String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -132,6 +136,9 @@
                   Артикул: <span id="pmArt">…</span> 📋
                 </span>
                 <span class="pm-status-badge" id="pmCountBadge">0 параметров</span>
+                <span class="pm-tnved-badge" id="pmTnvedBadge" hidden title="Нажмите, чтобы скопировать код ТН ВЭД">
+                  ТН ВЭД: <span id="pmTnved">…</span> 📋
+                </span>
               </div>
             </div>
             <div class="pm-actions">
@@ -141,7 +148,11 @@
               <button type="button" class="pm-btn-close" id="pmCloseBtn" title="Закрыть (Esc)">✕</button>
             </div>
           </div>
-          <div class="pm-toolbar">
+          <div class="pm-tabs" id="pmTabs" role="tablist" aria-label="Разделы товара">
+            <button type="button" class="pm-tab is-active" data-pm-tab="specs" role="tab" aria-selected="true">Характеристики</button>
+            <button type="button" class="pm-tab" data-pm-tab="designation" role="tab" aria-selected="false" id="pmTabDesignation" hidden>Обозначения</button>
+          </div>
+          <div class="pm-toolbar" id="pmSpecsToolbar">
             <input type="search" class="pm-search-input" id="pmSearchInput" placeholder="Поиск по параметрам товара…" />
             <button type="button" class="pm-search-clear" id="pmSearchClear">×</button>
           </div>
@@ -163,6 +174,19 @@
       if (art) {
         navigator.clipboard.writeText(art).then(() => showToast(`Артикул ${art} скопирован`));
       }
+    });
+
+    // Копирование кода ТН ВЭД
+    _modalEl.querySelector('#pmTnvedBadge').addEventListener('click', () => {
+      if (!_currentTnved) return;
+      navigator.clipboard.writeText(_currentTnved).then(() => showToast(`ТН ВЭД ${_currentTnved} скопирован`));
+    });
+
+    // Вкладки «Характеристики / Обозначения»
+    _modalEl.querySelector('#pmTabs').addEventListener('click', e => {
+      const btn = e.target.closest('.pm-tab');
+      if (!btn || btn.hidden) return;
+      switchTab(btn.dataset.pmTab || 'specs');
     });
 
     // Копирование всех параметров
@@ -318,11 +342,136 @@
     container.appendChild(grid);
   }
 
+  function switchTab(tab) {
+    if (!_modalEl) return;
+    const tabBtn = _modalEl.querySelector('#pmTabDesignation');
+    if (tab === 'designation' && (!_currentDesignation || !tabBtn || tabBtn.hidden)) {
+      tab = 'specs';
+    }
+    _activeTab = tab;
+
+    _modalEl.querySelectorAll('.pm-tab').forEach(btn => {
+      const active = (btn.dataset.pmTab || 'specs') === tab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    const toolbar = _modalEl.querySelector('#pmSpecsToolbar');
+    if (toolbar) toolbar.hidden = tab !== 'specs';
+
+    const body = _modalEl.querySelector('#pmBody');
+    if (!body) return;
+
+    if (tab === 'specs') {
+      const searchInput = _modalEl.querySelector('#pmSearchInput');
+      const q = (searchInput?.value || '').trim().toLowerCase();
+      if (q) filterGroups(q);
+      else renderGroups(_allGroups, body);
+    } else {
+      renderDesignation(body);
+    }
+    body.scrollTop = 0;
+  }
+
+  function renderDesignation(container) {
+    const des = _currentDesignation;
+    if (!container) return;
+    if (!des) {
+      container.innerHTML = '<div class="pm-empty-state">Обозначения не найдены</div>';
+      return;
+    }
+
+    if (Array.isArray(des.rows) && des.rows.length) {
+      const selections = window.DesignationMatcher?.matchRows
+        ? window.DesignationMatcher.matchRows(des.rows, {
+            productName: _currentData?.name || '',
+            specs: _currentSpecRows || [],
+          })
+        : des.rows.map(() => -1);
+
+      const rowsHtml = des.rows.map((row, ri) => {
+        const selectedIndex = Number.isInteger(selections[ri]) ? selections[ri] : -1;
+        const lines = Array.isArray(row.lines) ? row.lines : [];
+        const hasSelected = selectedIndex >= 0;
+        const optionsHtml = lines.map((line, li) => {
+          const selected = li === selectedIndex;
+          return `
+            <div class="pm-des-option${selected ? ' is-selected' : ''}">
+              ${selected ? '<span class="pm-des-mark" aria-hidden="true"></span>' : ''}
+              <span class="pm-des-text">${escapeHTML(line.t || '')}</span>
+            </div>`;
+        }).join('');
+        return `
+          <div class="pm-des-row${hasSelected ? ' has-selected' : ''}">
+            <div class="pm-des-label">${escapeHTML(row.label || '')}</div>
+            <div class="pm-des-options">${optionsHtml}</div>
+          </div>`;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="pm-designation">
+          ${des.intro ? `<div class="pm-des-intro">${escapeHTML(des.intro)}</div>` : ''}
+          <div class="pm-des-list">${rowsHtml}</div>
+        </div>`;
+      return;
+    }
+
+    const safe = window.ProductMeta?.sanitizeHtml
+      ? window.ProductMeta.sanitizeHtml(des.html || '')
+      : '';
+    container.innerHTML = `
+      <div class="pm-designation pm-designation--html">
+        ${des.intro ? `<div class="pm-des-intro">${escapeHTML(des.intro)}</div>` : ''}
+        <div class="pm-des-html">${safe}</div>
+      </div>`;
+  }
+
+  async function loadExtraForArt(art) {
+    if (!window.ProductMeta) return;
+    try {
+      await window.ProductMeta.ensureLoaded();
+      if (!_currentData || String(_currentData.art) !== String(art)) return;
+
+      const info = window.ProductMeta.getProductInfo(art);
+      _currentTnved = info?.tnved || '';
+
+      const tnvedBadge = _modalEl?.querySelector('#pmTnvedBadge');
+      const tnvedEl = _modalEl?.querySelector('#pmTnved');
+      if (tnvedBadge && tnvedEl) {
+        tnvedEl.textContent = _currentTnved;
+        tnvedBadge.hidden = !_currentTnved;
+      }
+
+      const designation = info?.categoryId
+        ? window.ProductMeta.getCategoryDesignation(info.categoryId)
+        : null;
+      const hasDesignation = Boolean(
+        designation &&
+        ((Array.isArray(designation.rows) && designation.rows.length) || designation.html)
+      );
+      _currentDesignation = hasDesignation ? designation : null;
+
+      const tabBtn = _modalEl?.querySelector('#pmTabDesignation');
+      if (tabBtn) tabBtn.hidden = !hasDesignation;
+      const tabsEl = _modalEl?.querySelector('#pmTabs');
+      if (tabsEl) tabsEl.hidden = !hasDesignation;
+
+      if (!hasDesignation && _activeTab === 'designation') {
+        switchTab('specs');
+      } else if (hasDesignation && _activeTab === 'designation') {
+        renderDesignation(_modalEl?.querySelector('#pmBody'));
+      }
+    } catch (err) {
+      console.warn('[ProductModal] extra meta load failed:', err);
+    }
+  }
+
   function copyAllSpecs() {
     if (!_currentData || !_allGroups.length) return;
     const lines = [
       `Наименование:\t${_currentData.name || ''}`,
       `Артикул:\t${_currentData.art || ''}`,
+      ...(_currentTnved ? [`Код ТН ВЭД:\t${_currentTnved}`] : []),
       ''
     ];
 
@@ -351,6 +500,24 @@
     _modalEl.querySelector('#pmCountBadge').textContent = 'Загрузка…';
     _modalEl.querySelector('#pmSearchInput').value = '';
     _modalEl.querySelector('#pmSearchClear').classList.remove('is-visible');
+
+    _activeTab = 'specs';
+    _currentSpecRows = [];
+    _currentDesignation = null;
+    _currentTnved = '';
+    const tnvedBadgeReset = _modalEl.querySelector('#pmTnvedBadge');
+    if (tnvedBadgeReset) tnvedBadgeReset.hidden = true;
+    const tabDesignationReset = _modalEl.querySelector('#pmTabDesignation');
+    if (tabDesignationReset) tabDesignationReset.hidden = true;
+    const tabsReset = _modalEl.querySelector('#pmTabs');
+    if (tabsReset) tabsReset.hidden = true;
+    _modalEl.querySelectorAll('.pm-tab').forEach(btn => {
+      const active = (btn.dataset.pmTab || 'specs') === 'specs';
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const toolbarReset = _modalEl.querySelector('#pmSpecsToolbar');
+    if (toolbarReset) toolbarReset.hidden = false;
 
     const body = _modalEl.querySelector('#pmBody');
     body.innerHTML = '<div class="pm-empty-state">Загружаю параметры…</div>';
@@ -406,11 +573,14 @@
         items: g.items.sort((a, b) => a.title.localeCompare(b.title, 'ru'))
       }));
 
+    _currentSpecRows = rows;
+
     const totalSpecs = _allGroups.reduce((acc, g) => acc + g.items.length, 0);
     _modalEl.querySelector('#pmCountBadge').textContent = `${totalSpecs} параметров`;
 
     renderGroups(_allGroups, body);
     body.scrollTop = 0;
+    loadExtraForArt(_currentData.art);
   }
 
   function close() {

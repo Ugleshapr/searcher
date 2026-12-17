@@ -542,3 +542,300 @@
   color: #0a0a0c;
   font-weight: 600;
 }
+
+/* ==========================================================================
+   Extra metadata: TN VED, tabs, designation structure
+   ========================================================================== */
+
+.pm-window [hidden] {
+  display: none !important;
+}
+
+.pm-tnved-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.78rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  background: rgba(88, 163, 102, 0.1);
+  color: #2e7d32;
+  border: 1px solid rgba(88, 163, 102, 0.28);
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.pm-tnved-badge:hover {
+  background: rgba(88, 163, 102, 0.18);
+  color: #1f6f1f;
+}
+
+:root[data-theme="dark"] .pm-tnved-badge,
+[data-color-scheme="dark"] .pm-tnved-badge {
+  background: rgba(88, 163, 102, 0.16);
+  color: #a9e2b3;
+  border-color: rgba(88, 163, 102, 0.34);
+}
+
+:root[data-theme="dark"] .pm-tnved-badge:hover,
+[data-color-scheme="dark"] .pm-tnved-badge:hover {
+  background: rgba(88, 163, 102, 0.24);
+  color: #ffffff;
+}
+
+.pm-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 999px;
+  background: #eef2f6;
+  border: 1px solid #e2e8f0;
+}
+
+:root[data-theme="dark"] .pm-tabs,
+[data-color-scheme="dark"] .pm-tabs {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.pm-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #64748b;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.pm-tab:hover {
+  color: #111215;
+}
+
+:root[data-theme="dark"] .pm-tab,
+[data-color-scheme="dark"] .pm-tab {
+  color: rgba(255, 255, 255, 0.58);
+}
+
+:root[data-theme="dark"] .pm-tab:hover,
+[data-color-scheme="dark"] .pm-tab:hover {
+  color: #ffffff;
+}
+
+.pm-tab.is-active {
+  background: #eaf7ea;
+  color: #1f6f1f;
+  border-color: #d4efd4;
+  font-weight: 600;
+}
+
+:root[data-theme="dark"] .pm-tab.is-active,
+[data-color-scheme="dark"] .pm-tab.is-active {
+  background: rgba(88, 163, 102, 0.18);
+  color: #a9e2b3;
+  border-color: rgba(88, 163, 102, 0.36);
+}
+
+/* Designation tab */
+.pm-designation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.pm-des-intro {
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+:root[data-theme="dark"] .pm-des-intro,
+[data-color-scheme="dark"] .pm-des-intro {
+  background: #0f1115;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.pm-des-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pm-des-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.85fr) minmax(0, 1.5fr);
+  gap: 1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+:root[data-theme="dark"] .pm-des-row,
+[data-color-scheme="dark"] .pm-des-row {
+  background: #16181c;
+  border-color: rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+}
+
+.pm-des-row.has-selected {
+  border-color: rgba(88, 163, 102, 0.38);
+}
+
+:root[data-theme="dark"] .pm-des-row.has-selected,
+[data-color-scheme="dark"] .pm-des-row.has-selected {
+  border-color: rgba(88, 163, 102, 0.34);
+}
+
+.pm-des-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #111215;
+}
+
+:root[data-theme="dark"] .pm-des-label,
+[data-color-scheme="dark"] .pm-des-label {
+  color: #ffffff;
+}
+
+.pm-des-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.pm-des-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.28rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: rgba(17, 18, 21, 0.58);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+:root[data-theme="dark"] .pm-des-option,
+[data-color-scheme="dark"] .pm-des-option {
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.pm-des-option.is-selected {
+  background: rgba(88, 163, 102, 0.13);
+  border-color: rgba(88, 163, 102, 0.34);
+  color: #1f6f1f;
+  font-weight: 600;
+}
+
+:root[data-theme="dark"] .pm-des-option.is-selected,
+[data-color-scheme="dark"] .pm-des-option.is-selected {
+  background: rgba(88, 163, 102, 0.2);
+  border-color: rgba(88, 163, 102, 0.42);
+  color: #a9e2b3;
+}
+
+.pm-des-mark {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-top: 0.32rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.pm-des-text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Fallback HTML tables (нестандартные designation из API) */
+.pm-designation--html .pm-des-html {
+  overflow-x: auto;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #111215;
+}
+
+:root[data-theme="dark"] .pm-designation--html .pm-des-html,
+[data-color-scheme="dark"] .pm-designation--html .pm-des-html {
+  color: #ffffff;
+}
+
+.pm-des-html p {
+  margin: 0.35rem 0;
+}
+
+.pm-des-html ul,
+.pm-des-html ol {
+  margin: 0.35rem 0;
+  padding-left: 1.2rem;
+}
+
+.pm-des-html table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 0.75rem;
+  font-size: 0.8rem;
+}
+
+.pm-des-html th,
+.pm-des-html td {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+
+:root[data-theme="dark"] .pm-des-html th,
+:root[data-theme="dark"] .pm-des-html td,
+[data-color-scheme="dark"] .pm-des-html th,
+[data-color-scheme="dark"] .pm-des-html td {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.pm-des-html sub,
+.pm-des-html sup {
+  font-size: 0.72em;
+}
+
+@media (max-width: 700px) {
+  .pm-tabs {
+    width: 100%;
+  }
+
+  .pm-tab {
+    flex: 1;
+    text-align: center;
+  }
+
+  .pm-des-row {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+    padding: 0.65rem 0.75rem;
+  }
+}
