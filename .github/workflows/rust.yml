@@ -52,6 +52,9 @@ jobs:
       - name: JS search regression tests
         run: node --test tests/search.test.mjs
 
+      - name: Web asset references check
+        run: node --test tests/test_web_assets.mjs
+
       - name: OptiBox BOM and data tests
         run: node --test tests/test_optibox_bom.mjs tests/test_optibox_data.mjs tests/test_optibox_export.mjs
 

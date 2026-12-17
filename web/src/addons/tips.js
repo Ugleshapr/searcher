@@ -178,7 +178,7 @@
       if (window.Papa) return;
       await new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js';
+        s.src = 'vendor/papaparse/papaparse.min.js';
         s.onload = res; s.onerror = rej; document.head.appendChild(s);
       });
     },

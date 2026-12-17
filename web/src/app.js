@@ -1,5 +1,5 @@
 import { Normalizer } from './modules/core/Normalizer.js?v=V2.3.22';
-import { DataLoader } from './modules/core/DataLoader.js';
+import { DataLoader } from './modules/core/DataLoader.js?v=V2.6.1';
 import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.3.22';
 import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.4.0';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.5.0';

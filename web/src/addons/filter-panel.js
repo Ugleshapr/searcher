@@ -114,7 +114,7 @@ function normalizeFacetValue(raw, dict, specId) {
     if (window.Papa) return;
     await new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js';
+      s.src = 'vendor/papaparse/papaparse.min.js';
       s.onload = resolve;
       s.onerror = reject;
       document.head.appendChild(s);
@@ -145,7 +145,7 @@ function normalizeFacetValue(raw, dict, specId) {
   let _prebuiltGroups = null;
   let _lastCountSig = null;
   let _lastArtsNow = null;
-  let _valuesCache = null; // кэш распарсенного products_spec_values.csv
+  let _valuesCache = null; // кэш products_spec_values.json.gz
   let _orMode = false;     // режим "без исключения" (OR внутри параметра без вырубания остальных)
 
   const STOCK_SID = '__stock__';
@@ -227,33 +227,14 @@ function normalizeFacetValue(raw, dict, specId) {
     // 2. Скачивание легковесного products_spec.json (~148 КБ)
     try {
       const resp = await fetch('src/addons/products_spec.json');
-      if (resp.ok) {
-        const json = await resp.json();
-        _specMap = new Map(Object.entries(json));
-        idbSet(KEY_SPEC_MAP, json);
-        return;
-      }
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      _specMap = new Map(Object.entries(json));
+      idbSet(KEY_SPEC_MAP, json);
     } catch (e) {
-      console.warn('[Specs] products_spec.json fetch fallback:', e);
+      console.warn('[Specs] products_spec.json недоступен:', e);
+      throw e;
     }
-
-    // 3. Fallback: парсинг CSV
-    const specs = await parseCSV('src/addons/products_spec.csv', true);
-    _specMap = new Map();
-    const plainObj = {};
-    for (const s of specs) {
-      const id = String(s['spec_id'] ?? s['specId'] ?? s['id']).trim();
-      if (!id) continue;
-      const item = {
-        title: unquote(s['title']),
-        value_type: String(s['value_type'] ?? '').trim(),
-        group_id: Number(s['group_id'] ?? 0) || 0,
-        group_name: unquote(s['group_name'] || '')
-      };
-      _specMap.set(id, item);
-      plainObj[id] = item;
-    }
-    idbSet(KEY_SPEC_MAP, plainObj);
   }
 
   async function loadSpecValues() {
@@ -266,48 +247,18 @@ function normalizeFacetValue(raw, dict, specId) {
       return _valuesCache;
     }
 
-    // 2. Загрузка ультрасжатого файла products_spec_values.json.gz (~720 КБ) через DecompressionStream
-    if (typeof window.DecompressionStream === 'function') {
-      try {
-        const resp = await fetch('src/addons/products_spec_values.json.gz');
-        if (resp.ok) {
-          const ds = new DecompressionStream('gzip');
-          const decompressed = resp.body.pipeThrough(ds);
-          const json = await new Response(decompressed).json();
-          _valuesCache = json;
-          idbSet(KEY_SPEC_VALUES, json);
-          return _valuesCache;
-        }
-      } catch (e) {
-        console.warn('[Specs] DecompressionStream load failed, trying uncompressed JSON:', e);
-      }
+    // 2. Загрузка сжатого products_spec_values.json.gz (~720 КБ) через DecompressionStream
+    if (typeof window.DecompressionStream !== 'function') {
+      throw new Error('Браузер не поддерживает загрузку сжатых характеристик');
     }
 
-    // 3. Загрузка uncompressed products_spec_values.json
-    try {
-      const resp = await fetch('src/addons/products_spec_values.json');
-      if (resp.ok) {
-        const json = await resp.json();
-        _valuesCache = json;
-        idbSet(KEY_SPEC_VALUES, json);
-        return _valuesCache;
-      }
-    } catch (e) {
-      console.warn('[Specs] products_spec_values.json failed, falling back to CSV:', e);
-    }
-
-    // 4. Резервный fallback на CSV
-    const rows = await parseCSV('src/addons/products_spec_values.csv', true);
-    const byArt = {};
-    for (const row of rows) {
-      const art = String(row['product_id'] ?? '').trim();
-      const sid = String(row['spec_id'] ?? '').trim();
-      if (!art || !sid) continue;
-      if (!byArt[art]) byArt[art] = [];
-      byArt[art].push([sid, unquote(row['value'])]);
-    }
-    _valuesCache = byArt;
-    idbSet(KEY_SPEC_VALUES, byArt);
+    const resp = await fetch('src/addons/products_spec_values.json.gz');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const ds = new DecompressionStream('gzip');
+    const decompressed = resp.body.pipeThrough(ds);
+    const json = await new Response(decompressed).json();
+    _valuesCache = json;
+    idbSet(KEY_SPEC_VALUES, json);
     return _valuesCache;
   }
 

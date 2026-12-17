@@ -141,12 +141,6 @@ def run_process_specs():
     val_csv = AUTOMATION_DIR / "products_spec_values.csv"
     out_dir = ROOT_DIR / "web" / "src" / "addons"
 
-    # Если файлов нет в AUTOMATION_DIR, используем существующие из addons
-    if not spec_csv.exists():
-        spec_csv = out_dir / "products_spec.csv"
-    if not val_csv.exists():
-        val_csv = out_dir / "products_spec_values.csv"
-
     process_specs(base_csv, spec_csv, val_csv, out_dir)
 
 def run_hint_preview():
