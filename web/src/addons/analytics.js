@@ -27,7 +27,7 @@
   try {
     // Считаем только production по HTTPS; dev-превью и локальный запуск не учитываем.
     if (location.protocol !== 'https:') return;
-    if (location.pathname.indexOf('/dev/') === 0) return;
+    if (/(?:^|\/)dev(?:\/|$)/.test(location.pathname)) return;
 
     let uid = '';
     try {
