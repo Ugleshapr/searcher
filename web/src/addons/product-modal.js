@@ -23,8 +23,10 @@
   // --- IndexedDB Cache Helpers ---
   const SPECS_DB_NAME = 'keaz_specs_cache';
   const SPECS_STORE = 'specs';
-  const KEY_SPEC_MAP = 'spec_map';
-  const KEY_SPEC_VALUES = 'spec_values';
+  const SPECS_CACHE_VERSION =
+    document.documentElement.getAttribute('data-app-version') || '0';
+  const KEY_SPEC_MAP = `spec_map:${SPECS_CACHE_VERSION}`;
+  const KEY_SPEC_VALUES = `spec_values:${SPECS_CACHE_VERSION}`;
 
   function openIDB() {
     return new Promise(resolve => {
@@ -72,7 +74,9 @@
         _specMap = new Map(Object.entries(cachedMap));
       } else {
         try {
-          const resp = await fetch('src/addons/products_spec.json');
+          const resp = await fetch(
+            `src/addons/products_spec.json?v=${encodeURIComponent(SPECS_CACHE_VERSION)}`
+          );
           if (resp.ok) {
             const json = await resp.json();
             _specMap = new Map(Object.entries(json));
@@ -91,7 +95,9 @@
         _valuesCache = cachedVals;
       } else if (typeof window.DecompressionStream === 'function') {
         try {
-          const resp = await fetch('src/addons/products_spec_values.json.gz');
+          const resp = await fetch(
+            `src/addons/products_spec_values.json.gz?v=${encodeURIComponent(SPECS_CACHE_VERSION)}`
+          );
           if (resp.ok) {
             const ds = new DecompressionStream('gzip');
             const decompressed = resp.body.pipeThrough(ds);

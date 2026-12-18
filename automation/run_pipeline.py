@@ -59,6 +59,16 @@ def download_and_extract_keaz_import():
     # Удаляем сам zip
     zip_path.unlink(missing_ok=True)
 
+def run_apply_vr32_dims():
+    log("=== Шаг 1.1: Добавление габаритов ВР32 в параметры ===")
+    cmd = [sys.executable, str(AUTOMATION_DIR / "apply_vr32_dims.py")]
+    t0 = time.time()
+    res = subprocess.run(cmd, cwd=str(AUTOMATION_DIR))
+    if res.returncode != 0:
+        raise RuntimeError(f"apply_vr32_dims.py завершился с кодом ошибки {res.returncode}")
+    log(f"Габариты ВР32 добавлены за {time.time() - t0:.1f} сек")
+
+
 def run_enrich_and_filter():
     log("=== Шаг 2: Обогащение и фильтрация характеристик (enrich_and_filter.py) ===")
     cmd = [sys.executable, str(AUTOMATION_DIR / "enrich_and_filter.py")]
@@ -182,6 +192,7 @@ def main():
     log(">>> СТАРТ ПОЛНОГО ПАЙПЛАЙНА СБОРКИ БАЗЫ ДАННЫХ SEARCHER-WASM <<<")
     try:
         download_and_extract_keaz_import()
+        run_apply_vr32_dims()
         run_enrich_and_filter()
         run_make_base()
         run_search_packer()
