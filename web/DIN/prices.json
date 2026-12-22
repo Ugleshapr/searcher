@@ -212,7 +212,7 @@
   "277915": {
     "name": "Шина нулевая с двумя изоляторами OptiKit BB-T-PE-S-22-8х12-желтый",
     "price": "925.07",
-    "quantity": 40
+    "quantity": 20
   },
   "277916": {
     "name": "Шина нулевая с двумя изоляторами OptiKit BB-T-N-S-22-8х12-синий",
@@ -572,17 +572,17 @@
   "379805": {
     "name": "Корпус пластиковый OptiBox Pro 36-VKR-IP40",
     "price": "8962.12",
-    "quantity": 8
+    "quantity": 9
   },
   "379807": {
     "name": "Корпус пластиковый OptiBox Pro 48-NNR-IP40",
     "price": "9296.4",
-    "quantity": 13
+    "quantity": 12
   },
   "379808": {
     "name": "Корпус пластиковый OptiBox Pro 48-NKR-IP40",
     "price": "9296.4",
-    "quantity": 161
+    "quantity": 148
   },
   "379809": {
     "name": "Корпус пластиковый OptiBox Pro 48-VNR-IP40",
@@ -602,7 +602,7 @@
   "379813": {
     "name": "Корпус пластиковый OptiBox Pro 60-NKR-IP40",
     "price": "12498.9",
-    "quantity": 36
+    "quantity": 33
   },
   "379814": {
     "name": "Корпус пластиковый OptiBox Pro 60-VNR-IP40",
