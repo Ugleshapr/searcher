@@ -2,7 +2,7 @@
   "143227": {
     "name": "Шина \"N\" нулевая на DIN-рейку в корпусе-2х15групп-КЭАЗ",
     "price": "2494.69",
-    "quantity": 16
+    "quantity": 15
   },
   "143228": {
     "name": "Шина \"N\" нулевая на DIN-рейку в корпусе-2х7групп-КЭАЗ",
@@ -377,7 +377,7 @@
   "367443": {
     "name": "Корпус металлический ЩМП-ПРО-400х300х150-IP66-УХЛ1 (ПРО)-КЭАЗ",
     "price": "12309.8",
-    "quantity": 16
+    "quantity": 15
   },
   "367445": {
     "name": "Корпус металлический ЩМП-ПРО-500х400х200-IP66-УХЛ1 (ПРО)-КЭАЗ",
@@ -402,7 +402,7 @@
   "367449": {
     "name": "Корпус металлический ЩМП-ПРО-1200х600х280-IP66-УХЛ1 (ПРО)-КЭАЗ",
     "price": "38905.8",
-    "quantity": 4
+    "quantity": 3
   },
   "367450": {
     "name": "Корпус металлический ЩМП-ПРО-1200х800х280-IP66-УХЛ1 (ПРО)-КЭАЗ",
@@ -477,7 +477,7 @@
   "379782": {
     "name": "Корпус пластиковый OptiBox Pro 8-NNR-IP40",
     "price": "4223.64",
-    "quantity": 20
+    "quantity": 27
   },
   "379783": {
     "name": "Корпус пластиковый OptiBox Pro 8-NKR-IP40",
@@ -497,27 +497,27 @@
   "379787": {
     "name": "Корпус пластиковый OptiBox Pro 12-NNR-IP40",
     "price": "4340.76",
-    "quantity": 2
+    "quantity": 38
   },
   "379788": {
     "name": "Корпус пластиковый OptiBox Pro 12-NKR-IP40",
     "price": "4340.76",
-    "quantity": 35
+    "quantity": 62
   },
   "379789": {
     "name": "Корпус пластиковый OptiBox Pro 12-VNR-IP40",
     "price": "5396.06",
-    "quantity": 240
+    "quantity": 266
   },
   "379790": {
     "name": "Корпус пластиковый OptiBox Pro 12-VKR-IP40",
     "price": "5396.06",
-    "quantity": 434
+    "quantity": 483
   },
   "379792": {
     "name": "Корпус пластиковый OptiBox Pro 18-NNR-IP40",
     "price": "5748.64",
-    "quantity": 8
+    "quantity": 36
   },
   "379793": {
     "name": "Корпус пластиковый OptiBox Pro 18-NKR-IP40",
@@ -527,17 +527,17 @@
   "379794": {
     "name": "Корпус пластиковый OptiBox Pro 18-VNR-IP40",
     "price": "5986.54",
-    "quantity": 158
+    "quantity": 164
   },
   "379795": {
     "name": "Корпус пластиковый OptiBox Pro 18-VKR-IP40",
     "price": "5986.54",
-    "quantity": 474
+    "quantity": 564
   },
   "379797": {
     "name": "Корпус пластиковый OptiBox Pro 24-NNR-IP40",
     "price": "6877.14",
-    "quantity": 438
+    "quantity": 441
   },
   "379798": {
     "name": "Корпус пластиковый OptiBox Pro 24-NKR-IP40",
@@ -547,17 +547,17 @@
   "379799": {
     "name": "Корпус пластиковый OptiBox Pro 24-VNR-IP40",
     "price": "6877.14",
-    "quantity": 27
+    "quantity": 11
   },
   "379800": {
     "name": "Корпус пластиковый OptiBox Pro 24-VKR-IP40",
     "price": "6877.14",
-    "quantity": 5
+    "quantity": 14
   },
   "379802": {
     "name": "Корпус пластиковый OptiBox Pro 36-NNR-IP40",
     "price": "8036.14",
-    "quantity": 603
+    "quantity": 605
   },
   "379803": {
     "name": "Корпус пластиковый OptiBox Pro 36-NKR-IP40",
@@ -572,17 +572,17 @@
   "379805": {
     "name": "Корпус пластиковый OptiBox Pro 36-VKR-IP40",
     "price": "8962.12",
-    "quantity": 9
+    "quantity": 10
   },
   "379807": {
     "name": "Корпус пластиковый OptiBox Pro 48-NNR-IP40",
     "price": "9296.4",
-    "quantity": 12
+    "quantity": 2
   },
   "379808": {
     "name": "Корпус пластиковый OptiBox Pro 48-NKR-IP40",
     "price": "9296.4",
-    "quantity": 148
+    "quantity": 143
   },
   "379809": {
     "name": "Корпус пластиковый OptiBox Pro 48-VNR-IP40",
@@ -597,12 +597,12 @@
   "379812": {
     "name": "Корпус пластиковый OptiBox Pro 60-NNR-IP40",
     "price": "12498.9",
-    "quantity": 54
+    "quantity": 50
   },
   "379813": {
     "name": "Корпус пластиковый OptiBox Pro 60-NKR-IP40",
     "price": "12498.9",
-    "quantity": 33
+    "quantity": 16
   },
   "379814": {
     "name": "Корпус пластиковый OptiBox Pro 60-VNR-IP40",
