@@ -67,6 +67,9 @@ jobs:
       - name: MPT registry tests
         run: node --test tests/test_mpt_registry.mjs
 
+      - name: App version guard tests
+        run: node --test tests/test_app_version_guard.mjs
+
       - name: DIN calc, data and format tests
         run: node --test tests/test_din_calc.mjs tests/test_din_data.mjs tests/test_din_format.mjs
 

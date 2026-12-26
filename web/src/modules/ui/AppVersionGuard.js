@@ -1,19 +1,42 @@
 // Проверка версии приложения: принудительно переводит открытую вкладку
 // на новый деплой. База обновляется отдельно через db_loader/version.json.
 
-const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // fallback: раз в сутки
-const VISIBILITY_THROTTLE_MS = 5 * 60 * 1000; // не чаще раза в 5 минут при возврате
+const CHECK_INTERVAL_MS = 60 * 1000;
+const VISIBILITY_THROTTLE_MS = 30 * 1000;
 const RELOAD_DELAY_MS = 3000;
+const RETRY_PROBE_MS = 15 * 1000;
+const RELOAD_LOOP_WINDOW_MS = 10 * 1000;
 
 const PENDING_QUERY_KEY = 'app:pendingQuery';
 const PENDING_SCROLL_KEY = 'app:pendingScroll';
 const RELOADED_FOR_KEY = 'app:reloadedForVersion';
+const RELOADED_AT_KEY = 'app:reloadedForAt';
 
 let started = false;
-let updating = false;
 let lastCheck = 0;
 let currentVersion = '';
-let targetVersion = '';
+let pendingVersion = '';
+let probeTimer = null;
+let countdownTimer = null;
+let countdownInterval = null;
+
+export function buildReloadUrl(currentHref, targetVersion, nonce = Date.now()) {
+  const url = new URL(currentHref);
+  if (/\/index\.html?$/i.test(url.pathname)) {
+    url.pathname = url.pathname.replace(/index\.html?$/i, '');
+  } else if (url.pathname.endsWith('/')) {
+    url.pathname = `${url.pathname}index.html`;
+  } else {
+    url.pathname = `${url.pathname}/index.html`;
+  }
+  url.searchParams.set('_v', `${targetVersion}-${nonce}`);
+  return url.toString();
+}
+
+export function extractHtmlVersion(html) {
+  const match = String(html || '').match(/data-app-version\s*=\s*["']([^"']+)["']/i);
+  return match ? match[1].trim() : '';
+}
 
 export function initAppVersionGuard(appVersion) {
   if (started) return;
@@ -31,9 +54,9 @@ export function initAppVersionGuard(appVersion) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       checkForUpdate(false);
-    } else if (updating) {
-      // В скрытой вкладке можно перезагружаться сразу, пользователь не увидит.
-      reloadNow();
+      if (pendingVersion && !probeTimer && !countdownTimer) {
+        probeForVersion(pendingVersion);
+      }
     }
   });
 
@@ -41,7 +64,7 @@ export function initAppVersionGuard(appVersion) {
 }
 
 async function checkForUpdate(force) {
-  if (!currentVersion || updating) return;
+  if (!currentVersion) return;
 
   const now = Date.now();
   if (!force && now - lastCheck < VISIBILITY_THROTTLE_MS) return;
@@ -54,6 +77,7 @@ async function checkForUpdate(force) {
     const data = await resp.json();
     const remoteVersion = String(data?.version || '').trim();
     if (!remoteVersion || remoteVersion === currentVersion) return;
+    if (remoteVersion === pendingVersion) return;
 
     forceUpdate(remoteVersion);
   } catch (err) {
@@ -62,17 +86,57 @@ async function checkForUpdate(force) {
 }
 
 function forceUpdate(remoteVersion) {
-  if (updating) return;
+  // Защита от слишком частых перезагрузок, если HTML ещё отдаётся из кэша.
+  const lastFor = sessionStorage.getItem(RELOADED_FOR_KEY);
+  const lastAt = Number(sessionStorage.getItem(RELOADED_AT_KEY) || 0);
+  if (lastFor === remoteVersion && Date.now() - lastAt < RELOAD_LOOP_WINDOW_MS) {
+    return;
+  }
 
-  // Защита от цикла, если HTML остался в старом кеше.
-  if (sessionStorage.getItem(RELOADED_FOR_KEY) === remoteVersion) return;
-
-  updating = true;
-  targetVersion = remoteVersion;
+  pendingVersion = remoteVersion;
   savePendingState();
+  probeForVersion(remoteVersion);
+}
 
+async function probeForVersion(version) {
+  if (!pendingVersion || pendingVersion !== version || countdownTimer) return;
+  if (probeTimer) {
+    window.clearTimeout(probeTimer);
+    probeTimer = null;
+  }
+
+  // GitHub Pages/Fastly кэширует по пути и игнорирует query на 10 минут.
+  // Поэтому пробуем альтернативный путь (/ ↔ /index.html) и проверяем,
+  // что он уже содержит нужную версию приложения.
+  const url = buildReloadUrl(window.location.href, version);
+  const ready = await urlHasVersion(url, version);
+  if (!pendingVersion || pendingVersion !== version || countdownTimer) return;
+
+  if (ready) {
+    scheduleReload(url, version);
+    return;
+  }
+
+  probeTimer = window.setTimeout(() => {
+    probeTimer = null;
+    probeForVersion(version);
+  }, RETRY_PROBE_MS);
+}
+
+async function urlHasVersion(url, version) {
+  try {
+    const resp = await fetch(url, { cache: 'no-store' });
+    if (!resp.ok) return false;
+    const html = await resp.text();
+    return extractHtmlVersion(html) === version;
+  } catch (_) {
+    return false;
+  }
+}
+
+function scheduleReload(url, version) {
   if (document.visibilityState === 'hidden') {
-    reloadNow();
+    reloadNow(url, version);
     return;
   }
 
@@ -89,29 +153,22 @@ function forceUpdate(remoteVersion) {
   };
 
   tick();
-  const timer = window.setInterval(tick, 1000);
-
-  window.setTimeout(() => {
-    window.clearInterval(timer);
-    reloadNow();
+  countdownInterval = window.setInterval(tick, 1000);
+  countdownTimer = window.setTimeout(() => {
+    window.clearInterval(countdownInterval);
+    countdownInterval = null;
+    countdownTimer = null;
+    reloadNow(url, version);
   }, RELOAD_DELAY_MS);
 }
 
-function reloadNow() {
-  if (targetVersion) {
-    sessionStorage.setItem(RELOADED_FOR_KEY, targetVersion);
+function reloadNow(url, version) {
+  if (version) {
+    sessionStorage.setItem(RELOADED_FOR_KEY, version);
+    sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
   }
-  // GitHub Pages отдаёт index.html с max-age=600, поэтому обычный reload
-  // может вернуть старую страницу. Одноразовый параметр обходит кэш.
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.set('_v', targetVersion || String(Date.now()));
-    window.location.replace(url.toString());
-    return;
-  } catch (err) {
-    console.warn('[APP VERSION CHECK] cache-bust reload failed', err);
-  }
-  window.location.reload();
+  savePendingState();
+  window.location.replace(url);
 }
 
 function stripCacheBuster() {

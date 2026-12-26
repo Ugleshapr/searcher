@@ -3,7 +3,7 @@ import { DataLoader } from './modules/core/DataLoader.js?v=V2.6.3';
 import { SearchEngine } from './modules/core/SearchEngine.js?v=V2.3.22';
 import { TableRenderer } from './modules/ui/TableRenderer.js?v=V2.4.0';
 import { WhatsNew } from './modules/ui/WhatsNew.js?v=V2.6.3';
-import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.3.3';
+import { initAppVersionGuard } from './modules/ui/AppVersionGuard.js?v=V2.7.1';
 import { PriceMenu } from './addons/PriceMenu.js?v=V2.4.2';
 import { debounce } from './modules/utils/helpers.js';
 import { WAREHOUSES } from './modules/utils/warehouses.js';
