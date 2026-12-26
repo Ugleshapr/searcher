@@ -1074,6 +1074,16 @@ td.copyable {
   font-weight: var(--font-weight-medium);
 }
 
+.feat-hint-row--registry {
+  padding-bottom: var(--space-8);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.feat-hint-row--registry .feat-hint-key {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-medium);
+}
+
 .feat-hint-more {
   display: flex;
   align-items: center;

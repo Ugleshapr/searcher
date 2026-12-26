@@ -546,7 +546,7 @@ class PriceListSearchApp {
 
     // Клик по «i»: сначала превью (оно уже отфильтровано по названию),
     // затем сырые характеристики, иначе — полная карточка.
-    tbody.addEventListener('click', e => {
+    tbody.addEventListener('click', async e => {
       const btn = e.target.closest('.info-circle.feat-info');
       if (!btn) return;
       e.stopPropagation();
@@ -563,6 +563,8 @@ class PriceListSearchApp {
       const art = (btn.dataset.article || '').trim();
       const previewRows = window.SpecPreview?.get(art);
       if (previewRows && previewRows.length) {
+        await this._ensureMptLoaded();
+        if (!btn.isConnected) return;
         this._showFeatHint(btn, this._renderPreviewHint(btn, previewRows));
         return;
       }
@@ -570,6 +572,8 @@ class PriceListSearchApp {
       const hintId = btn.dataset.hintId;
       const rawHtml = hintId ? this.tableRenderer.getFeatHint(hintId) : '';
       if (rawHtml) {
+        await this._ensureMptLoaded();
+        if (!btn.isConnected) return;
         this._showFeatHint(btn, rawHtml);
         return;
       }
@@ -666,9 +670,26 @@ class PriceListSearchApp {
     `;
   }
 
+  async _ensureMptLoaded() {
+    if (!window.ProductMeta?.ensureMptLoaded) return;
+    if (window.ProductMeta.isMptReady?.()) return;
+    try {
+      await window.ProductMeta.ensureMptLoaded();
+    } catch (_) {}
+  }
+
   _showFeatHint(btn, html) {
     if (!window.bootstrap?.Popover || !html) return;
     this._hideFeatHint();
+
+    const art = (btn?.dataset?.article || '').trim();
+    const mpt = art ? (window.ProductMeta?.getMptNumber?.(art) || '') : '';
+    const content = mpt
+      ? html.replace(
+          '<div class="feat-hint-list">',
+          `<div class="feat-hint-list"><div class="feat-hint-row feat-hint-row--registry"><span class="feat-hint-key">Реестр МПТ</span><span class="feat-hint-val">${escapeHTML(mpt)}</span></div>`
+        )
+      : html;
 
     const pop = new window.bootstrap.Popover(btn, {
       html: true,
@@ -677,7 +698,7 @@ class PriceListSearchApp {
       trigger: 'manual',
       container: 'body',
       title: 'Основные характеристики',
-      content: html,
+      content,
       customClass: 'feat-hint-popover',
     });
 

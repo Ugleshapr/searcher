@@ -59,6 +59,7 @@ jobs:
           cp -f main-src/web/rzd.csv workspace/dev/rzd.csv 2>/dev/null || true
           mkdir -p workspace/dev/src/addons
           cp -f main-src/web/src/addons/products_spec* workspace/dev/src/addons/ 2>/dev/null || true
+          cp -f main-src/web/src/addons/mpt_registry.json.gz workspace/dev/src/addons/ 2>/dev/null || true
 
       # 6) Инжектим хэш KEAZ в конфиги
       - name: Inject API keys

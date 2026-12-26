@@ -2,7 +2,9 @@
  * Ленивая загрузка статических метаданных товаров:
  *   - product_meta.json.gz: артикул -> [ТН ВЭД, category_id]
  *   - category_designations.json.gz: category_id -> структура условных обозначений
- * Оба файла генерируются вручную automation/fetch_api_metadata.py и кэшируются в IndexedDB.
+ *   - mpt_registry.json.gz: артикул -> номер реестровой записи МПТ
+ * Первые два файла генерируются вручную automation/fetch_api_metadata.py,
+ * третий — automation/build_mpt_registry.mjs. Всё кэшируется в IndexedDB.
  */
 (function () {
   'use strict';
@@ -11,13 +13,17 @@
   const STORE = 'specs';
   const KEY_META = 'product_meta';
   const KEY_DESIGNATIONS = 'category_designations';
+  const KEY_MPT = 'mpt_registry';
   const META_URL = 'src/addons/product_meta.json.gz';
   const DESIGNATIONS_URL = 'src/addons/category_designations.json.gz';
+  const MPT_URL = 'src/addons/mpt_registry.json.gz';
 
   let _metaData = null;
   let _metaLoading = null;
   let _designationsData = null;
   let _designationsLoading = null;
+  let _mptData = null;
+  let _mptLoading = null;
 
   function openIDB() {
     return new Promise(resolve => {
@@ -131,12 +137,56 @@
     return _designationsLoading;
   }
 
+  function loadMptRegistry() {
+    if (_mptData) return Promise.resolve(_mptData);
+    if (_mptLoading) return _mptLoading;
+    _mptLoading = loadGzipData(MPT_URL, KEY_MPT)
+      .then(data => {
+        _mptData = data;
+        return data;
+      })
+      .finally(() => {
+        _mptLoading = null;
+      });
+    return _mptLoading;
+  }
+
   async function ensureLoaded() {
-    const [meta, designations] = await Promise.all([
+    const [meta, designations, mpt] = await Promise.all([
       loadProductMeta().catch(() => null),
       loadDesignations().catch(() => null),
+      loadMptRegistry().catch(() => null),
     ]);
-    return { meta, designations };
+    return { meta, designations, mpt };
+  }
+
+  function ensureMptLoaded() {
+    return loadMptRegistry().catch(() => null);
+  }
+
+  function isMptReady() {
+    return !!_mptData?.items;
+  }
+
+  function getMptNumber(article) {
+    const key = String(article ?? '').trim();
+    if (!key || !_mptData?.items) return '';
+    const value = _mptData.items[key];
+    return value == null ? '' : String(value).trim();
+  }
+
+  let _preloadStarted = false;
+  function preload() {
+    if (_preloadStarted) return;
+    _preloadStarted = true;
+    const run = () => {
+      loadMptRegistry().catch(() => null);
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 2500 });
+    } else {
+      window.setTimeout(run, 800);
+    }
   }
 
   function getProductInfo(article) {
@@ -210,10 +260,24 @@
 
   window.ProductMeta = {
     ensureLoaded,
+    ensureMptLoaded,
+    isMptReady,
     loadProductMeta,
     loadDesignations,
+    loadMptRegistry,
     getProductInfo,
+    getMptNumber,
     getCategoryDesignation,
+    preload,
     sanitizeHtml,
   };
+
+  if (typeof document !== 'undefined') {
+    const startPreload = () => preload();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startPreload, { once: true });
+    } else {
+      startPreload();
+    }
+  }
 })();

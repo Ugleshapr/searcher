@@ -93,6 +93,13 @@ OptiBox data is separate from the main `base.csv` pipeline:
 - `build-wasm-base.yml` runs `extract_prices.mjs --write` and commits `prices.json` after a base rebuild.
 - `base.csv` is legacy and is not used for OptiBox.
 
+MPT registry mapping is separate from the main pipeline:
+
+- `automation/mpt_registry.json` contains registry series numbers and matching rules (category IDs, optional `name_any` for mixed categories, explicit `extra_articles`, and audited exceptions such as OptiDin BM63 4,5кА).
+- `node automation/build_mpt_registry.mjs --report` prints per-series counts and mixed-category breakdown; `--write` generates `web/src/addons/mpt_registry.json.gz` (`{v:1, items:{article:number}}`); `--check` validates the artifact against current `base.bin.br` + `product_meta.json.gz`.
+- Do not put registry numbers into `product_meta.json.gz` (it is regenerated from the KEAZ API). `build-wasm-base.yml` regenerates `mpt_registry.json.gz` after a base rebuild and commits it; `deploy-pages.yml` copies it into `/dev` like `products_spec*`.
+- `node --test tests/test_mpt_registry.mjs` covers mapping/exclusions; both commands run in `rust.yml`.
+
 Document type filtering is defined once in `automation/enrichment_config.json` → `files_filtering.include_patterns` and applied only by `make_base_auto.py` via `automation/doc_filter.py`. `enrich_and_filter.py` no longer filters by document type; it only applies `delete_urls`/`url_replacements`. The unified list includes `ПС` as a standalone token and `инструкция`; certificates are limited to `сертификат ТР ТС` to preserve the previous actual output.
 
 Outputs:
@@ -172,7 +179,7 @@ The app caches `base.bin.br` in IndexedDB; `version.json` drives background upda
 
 ## Generated artifacts & `.gitignore`
 
-Tracked generated files: `base.bin.br`, `web/base.bin.br`, `web/version.json`, `web/pkg/*`, `web/src/addons/products_spec*`, `web/OptiBoxM/prices.json`.
+Tracked generated files: `base.bin.br`, `web/base.bin.br`, `web/version.json`, `web/pkg/*`, `web/src/addons/products_spec*`, `web/src/addons/mpt_registry.json.gz`, `web/OptiBoxM/prices.json`.
 
 Ignored: `target/`, `*.bin`, `*.bin.gz`, `base.csv`, `tests/results_*.json`, `__pycache__/`, `*.pyc`, `*.log`.
 

@@ -9,6 +9,7 @@
   let _currentSpecRows = [];
   let _currentDesignation = null;
   let _currentTnved = '';
+  let _currentMpt = '';
   let _activeTab = 'specs';
 
   const escapeHTML = s => String(s ?? '')
@@ -145,6 +146,9 @@
                 <span class="pm-tnved-badge" id="pmTnvedBadge" hidden title="Нажмите, чтобы скопировать код ТН ВЭД">
                   ТН ВЭД: <span id="pmTnved">…</span> 📋
                 </span>
+                <span class="pm-tnved-badge pm-mpt-badge" id="pmMptBadge" hidden title="Нажмите, чтобы скопировать номер реестровой записи МПТ">
+                  Реестр МПТ: <span id="pmMpt">…</span> 📋
+                </span>
               </div>
             </div>
             <div class="pm-actions">
@@ -186,6 +190,12 @@
     _modalEl.querySelector('#pmTnvedBadge').addEventListener('click', () => {
       if (!_currentTnved) return;
       navigator.clipboard.writeText(_currentTnved).then(() => showToast(`ТН ВЭД ${_currentTnved} скопирован`));
+    });
+
+    // Копирование номера реестровой записи МПТ
+    _modalEl.querySelector('#pmMptBadge').addEventListener('click', () => {
+      if (!_currentMpt) return;
+      navigator.clipboard.writeText(_currentMpt).then(() => showToast(`Реестр МПТ ${_currentMpt} скопирован`));
     });
 
     // Вкладки «Характеристики / Обозначения»
@@ -538,12 +548,20 @@
 
       const info = window.ProductMeta.getProductInfo(art);
       _currentTnved = info?.tnved || '';
+      _currentMpt = window.ProductMeta.getMptNumber?.(art) || '';
 
       const tnvedBadge = _modalEl?.querySelector('#pmTnvedBadge');
       const tnvedEl = _modalEl?.querySelector('#pmTnved');
       if (tnvedBadge && tnvedEl) {
         tnvedEl.textContent = _currentTnved;
         tnvedBadge.hidden = !_currentTnved;
+      }
+
+      const mptBadge = _modalEl?.querySelector('#pmMptBadge');
+      const mptEl = _modalEl?.querySelector('#pmMpt');
+      if (mptBadge && mptEl) {
+        mptEl.textContent = _currentMpt;
+        mptBadge.hidden = !_currentMpt;
       }
 
       const designation = info?.categoryId
@@ -576,6 +594,7 @@
       `Наименование:\t${_currentData.name || ''}`,
       `Артикул:\t${_currentData.art || ''}`,
       ...(_currentTnved ? [`Код ТН ВЭД:\t${_currentTnved}`] : []),
+      ...(_currentMpt ? [`Реестр МПТ:\t${_currentMpt}`] : []),
       ''
     ];
 
@@ -609,8 +628,11 @@
     _currentSpecRows = [];
     _currentDesignation = null;
     _currentTnved = '';
+    _currentMpt = '';
     const tnvedBadgeReset = _modalEl.querySelector('#pmTnvedBadge');
     if (tnvedBadgeReset) tnvedBadgeReset.hidden = true;
+    const mptBadgeReset = _modalEl.querySelector('#pmMptBadge');
+    if (mptBadgeReset) mptBadgeReset.hidden = true;
     const tabDesignationReset = _modalEl.querySelector('#pmTabDesignation');
     if (tabDesignationReset) tabDesignationReset.hidden = true;
     const tabsReset = _modalEl.querySelector('#pmTabs');

@@ -61,6 +61,12 @@ jobs:
       - name: OptiBox prices check
         run: node automation/optibox/extract_prices.mjs --check
 
+      - name: MPT registry check
+        run: node automation/build_mpt_registry.mjs --check
+
+      - name: MPT registry tests
+        run: node --test tests/test_mpt_registry.mjs
+
       - name: DIN calc, data and format tests
         run: node --test tests/test_din_calc.mjs tests/test_din_data.mjs tests/test_din_format.mjs
 
