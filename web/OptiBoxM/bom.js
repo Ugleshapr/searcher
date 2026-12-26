@@ -264,21 +264,23 @@
     if (c.h === 1600 && c.w === 1200 && c.d === 500) {
       warnings.push('Для 1600×1200×500 в каталоге неполный набор комплектующих.');
     }
-    if (c.sectioningForm === '4a') {
-      warnings.push('4a: проверьте секционирование и ограждения сборной шины по каталогу.');
-    } else if (c.sectioningForm === '4b') {
-      warnings.push('4b: проверьте клеммные отсеки, задние ограждения шинного отсека и ограждения ACB по каталогу.');
-    }
-    if (c.sectioningService === 'both') {
-      warnings.push('Двустороннее обслуживание: нужна вторая секция/кабельный шкаф; проверьте ACB и секционирование.');
-      if (![400, 600, 800].includes(c.secondCabinetDepth)) {
-        warnings.push('Двустороннее обслуживание: выберите глубину второго шкафа.');
+    if (c.mode === 'pro') {
+      if (c.sectioningForm === '4a') {
+        warnings.push('4a: проверьте секционирование и ограждения сборной шины по каталогу.');
+      } else if (c.sectioningForm === '4b') {
+        warnings.push('4b: проверьте клеммные отсеки, задние ограждения шинного отсека и ограждения ACB по каталогу.');
       }
-      if (c.busCabinetWidth > 0 || c.cableCabinetWidth > 0) {
-        warnings.push('Шинный и кабельный шкафы доступны для одностороннего обслуживания.');
+      if (c.sectioningService === 'both') {
+        warnings.push('Двустороннее обслуживание: нужна вторая секция/кабельный шкаф; проверьте ACB и секционирование.');
+        if (![400, 600, 800].includes(c.secondCabinetDepth)) {
+          warnings.push('Двустороннее обслуживание: выберите глубину второго шкафа.');
+        }
+        if (c.busCabinetWidth > 0 || c.cableCabinetWidth > 0) {
+          warnings.push('Шинный и кабельный шкафы доступны для одностороннего обслуживания.');
+        }
+      } else if (c.secondCabinetDepth) {
+        warnings.push('Глубина второго шкафа используется только для двустороннего обслуживания.');
       }
-    } else if (c.secondCabinetDepth) {
-      warnings.push('Глубина второго шкафа используется только для двустороннего обслуживания.');
     }
     return { errors: errors, warnings: warnings, meta: {
       effectiveWidth: effectiveWidth,

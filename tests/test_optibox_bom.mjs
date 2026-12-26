@@ -409,6 +409,23 @@ test('все каркасы собираются без отсутствующи
   }
 });
 
+test('basic: скрытые pro-настройки не дают секционных предупреждений и позиций', () => {
+  const dirty = cfg({
+    mode: 'basic',
+    sectioningForm: '4b',
+    sectioningService: 'both',
+    secondCabinetDepth: 600,
+    busCabinetWidth: 400,
+    cableCabinetWidth: 400
+  });
+  const check = validateConfig(dirty, db);
+  assert.deepEqual(check.errors, []);
+  assert.ok(!check.warnings.some(text => /4b|Двустороннее обслуживание|Шинный и кабельный|второго шкафа/.test(text)));
+  const result = buildBom(dirty, db);
+  assert.deepEqual(result.sections.sectioning, []);
+  assert.deepEqual(result.sections.added, []);
+});
+
 test('4a/4b и двустороннее обслуживание дают предупреждения', () => {
   const form4b = validateConfig(cfg({ mode: 'pro', sectioningForm: '4b' }), db);
   assert.ok(form4b.warnings.some(text => text.includes('4b')));

@@ -64,3 +64,32 @@ test('active web files have no external CDN dependencies', () => {
   }
   assert.deepEqual(offenders, []);
 });
+test('CSS url() references resolve to local files', () => {
+  const missing = [];
+  const urlRe = /url\(\s*['"]?([^'")]+)['"]?\s*\)/gi;
+  for (const rel of htmlFiles) {
+    const htmlPath = path.join(webRoot, rel);
+    for (const ref of localRefs(htmlPath)) {
+      if (!/\.css$/i.test(ref)) continue;
+      const cssPath = ref.startsWith('/')
+        ? path.join(webRoot, ref)
+        : path.resolve(path.dirname(htmlPath), ref);
+      if (!fs.existsSync(cssPath)) continue;
+      const css = fs.readFileSync(cssPath, 'utf8');
+      let match;
+      while ((match = urlRe.exec(css))) {
+        const raw = match[1].trim();
+        if (!raw || /^(?:data:|https?:|blob:|#|\/\/)/i.test(raw)) continue;
+        const clean = raw.split(/[?#]/)[0];
+        if (!clean) continue;
+        const target = clean.startsWith('/')
+          ? path.join(webRoot, clean)
+          : path.resolve(path.dirname(cssPath), clean);
+        if (!fs.existsSync(target)) {
+          missing.push(`${rel} -> ${path.relative(webRoot, cssPath)} -> ${raw}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
+});

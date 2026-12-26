@@ -297,13 +297,84 @@ function showProSection(section) {
   });
 }
 
+function createDefaultCabinetConfig(mode) {
+  return {
+    mode: mode === 'pro' ? 'pro' : 'basic',
+    h: 2000,
+    w: 800,
+    d: 600,
+    plinth: '100',
+    hasSides: true,
+    lineup: 'single',
+    basicMounting: 'mp',
+    railProfile: '49',
+    basicSideRailsQty: 4,
+    basicCrossRailsQty: 2,
+    basicAcbShelf: false,
+    interMp: false,
+    interTransport: false,
+    doorType: 'solid',
+    mountingType: 'mp_2mm',
+    sectioningForm: '3a',
+    sectioningService: 'front',
+    compType: 'perf',
+    acb: false,
+    acbHeight: 600,
+    serviceSide: 'front',
+    serviceCable: 400,
+    fbDepth: window.OptiboxBom?.defaultFbDepth ? window.OptiboxBom.defaultFbDepth(600) : 600,
+    cableWidth: 0,
+    secondCabinetDepth: 0,
+    busCabinetWidth: 0,
+    cableCabinetWidth: 0,
+    mpTraverses: false,
+    seismicPlinth: false,
+    seismicAmp: false,
+    dividerShelf: false,
+    cableEntry: 'standard',
+    glandType: '3',
+    cableTray: false,
+    emcRail: false,
+    busbarRails: false,
+    peBus: false,
+    groundPoint: false,
+    docPocket: 'none',
+    handle: false,
+    limiter: false,
+    doorRails: false,
+    tiers: []
+  };
+}
+
 function resetConfigurator() {
   if (!window.confirm('Сбросить все шкафы и вернуться к базовому шкафу?')) return;
+  const preservedMode = currentMode === 'pro' ? 'pro' : 'basic';
+
+  // Закрываем панель ярусов без сохранения старой конфигурации.
+  const prevApplying = applyingCabinet;
+  applyingCabinet = true;
+  try {
+    closeTierDrawer();
+  } finally {
+    applyingCabinet = prevApplying;
+  }
+
   try {
     localStorage.removeItem(LINEUP_KEY);
   } catch (e) {}
-  closeTierDrawer();
-  location.reload();
+
+  const cabinet = createDefaultCabinetConfig(preservedMode);
+  cabinet.id = 'cab-' + (nextCabinetId++);
+  cabinet.name = 'Шкаф 1';
+  lineupCabinets = [cabinet];
+  activeCabinetIndex = 0;
+  specScope = 'active';
+  modularTiers = [];
+  nextTierId = 1;
+  basicSideRailsQty = 4;
+  basicCrossRailsQty = 2;
+  syncLineupPositions();
+  applyCabinet(cabinet);
 }
 
 function initProRail() {
@@ -1674,13 +1745,24 @@ function fallbackCopy(text) {
   document.body.removeChild(ta);
 }
 
-function getConfig() {
+function getConfig(options = {}) {
   const val = id => document.getElementById(id)?.value;
   const checked = id => !!document.getElementById(id)?.checked;
+  const useProFields = currentMode === 'pro' || options.preservePro === true;
+  const proVal = (id, fallback) => {
+    if (!useProFields) return fallback;
+    const v = val(id);
+    return v === undefined || v === null || v === '' ? fallback : v;
+  };
+  const proInt = (id, fallback) => {
+    if (!useProFields) return fallback;
+    return parseInt(val(id)) || fallback;
+  };
+  const proChecked = id => (useProFields ? checked(id) : false);
   const h = parseInt(val('sel-h')) || 2000;
   const w = parseInt(val('sel-w')) || 800;
   const d = parseInt(val('sel-d')) || 600;
-  const fbDepth = parseInt(val('sel-fb-depth')) || window.OptiboxBom.defaultFbDepth(d);
+  const fbDepth = proInt('sel-fb-depth', window.OptiboxBom.defaultFbDepth(d));
   const lineup = val('sel-lineup') || 'single';
   const hasSides = currentMode === 'basic' ? checked('chk-sides') : lineup !== 'middle';
   return {
@@ -1698,36 +1780,36 @@ function getConfig() {
     basicAcbShelf: checked('chk-basic-acb-shelf'),
     interMp: checked('chk-inter-mp'),
     interTransport: checked('chk-inter-transport'),
-    doorType: val('sel-door-type') || 'solid',
-    mountingType: val('sel-mounting-type') || 'mp_2mm',
-    sectioningForm: val('sel-sectioning-form') || '3a',
-    sectioningService: val('sel-sectioning-service') || 'front',
-    compType: val('sel-comp-type') || 'perf',
-    acb: checked('chk-acb'),
-    acbHeight: parseInt(val('sel-acb-height')) || 600,
-    serviceSide: val('sel-service-side') || 'front',
-    serviceCable: parseInt(val('sel-service-cable')) || 400,
+    doorType: useProFields ? (val('sel-door-type') || 'solid') : (val('sel-basic-door') || 'solid'),
+    mountingType: proVal('sel-mounting-type', 'mp_2mm'),
+    sectioningForm: proVal('sel-sectioning-form', '3a'),
+    sectioningService: proVal('sel-sectioning-service', 'front'),
+    compType: proVal('sel-comp-type', 'perf'),
+    acb: proChecked('chk-acb'),
+    acbHeight: proInt('sel-acb-height', 600),
+    serviceSide: proVal('sel-service-side', 'front'),
+    serviceCable: proInt('sel-service-cable', 400),
     fbDepth: fbDepth,
-    cableWidth: parseInt(val('sel-cable-comp')) || 0,
-    secondCabinetDepth: parseInt(val('sel-second-cabinet-depth')) || 0,
-    busCabinetWidth: parseInt(val('sel-bus-cabinet-width')) || 0,
-    cableCabinetWidth: parseInt(val('sel-cable-cabinet-width')) || 0,
-    mpTraverses: checked('chk-mp-traverses'),
-    seismicPlinth: checked('chk-seismic-plinth'),
-    seismicAmp: checked('chk-seismic-amp'),
-    dividerShelf: checked('chk-divider-shelf'),
-    cableEntry: val('sel-cable-entry') || 'standard',
-    glandType: val('sel-gland-type') || '3',
-    cableTray: checked('chk-cable-tray'),
-    emcRail: checked('chk-emc-rail'),
-    busbarRails: checked('chk-busbar-rails'),
-    peBus: checked('chk-pe-bus'),
-    groundPoint: checked('chk-ground-point'),
-    docPocket: val('sel-doc-pocket') || 'none',
-    handle: checked('chk-handle'),
-    limiter: checked('chk-limiter'),
-    doorRails: checked('chk-door-rails'),
-    tiers: modularTiers.map(t => ({ type: t.type, height: t.height }))
+    cableWidth: proInt('sel-cable-comp', 0),
+    secondCabinetDepth: proInt('sel-second-cabinet-depth', 0),
+    busCabinetWidth: proInt('sel-bus-cabinet-width', 0),
+    cableCabinetWidth: proInt('sel-cable-cabinet-width', 0),
+    mpTraverses: proChecked('chk-mp-traverses'),
+    seismicPlinth: proChecked('chk-seismic-plinth'),
+    seismicAmp: proChecked('chk-seismic-amp'),
+    dividerShelf: proChecked('chk-divider-shelf'),
+    cableEntry: proVal('sel-cable-entry', 'standard'),
+    glandType: proVal('sel-gland-type', '3'),
+    cableTray: proChecked('chk-cable-tray'),
+    emcRail: proChecked('chk-emc-rail'),
+    busbarRails: proChecked('chk-busbar-rails'),
+    peBus: proChecked('chk-pe-bus'),
+    groundPoint: proChecked('chk-ground-point'),
+    docPocket: proVal('sel-doc-pocket', 'none'),
+    handle: proChecked('chk-handle'),
+    limiter: proChecked('chk-limiter'),
+    doorRails: proChecked('chk-door-rails'),
+    tiers: useProFields ? modularTiers.map(t => ({ type: t.type, height: t.height })) : []
   };
 }
 
@@ -1821,7 +1903,7 @@ function renderConfigAlert(result) {
   const warnings = result.warnings || [];
   const isPro = currentMode === 'pro';
   const sectioning = isPro ? warnings.filter(isSectioningWarning) : [];
-  const otherWarnings = isPro ? warnings.filter(text => !isSectioningWarning(text)) : warnings;
+  const otherWarnings = warnings.filter(text => !isSectioningWarning(text));
   renderSectioningNote(sectioning);
 
   const items = [];
@@ -1970,7 +2052,7 @@ function updateStatusBar(config, result) {
 
 
 function captureCabinetConfig() {
-  const config = getConfig();
+  const config = getConfig({ preservePro: true });
   config.tiers = modularTiers.map(t => ({ ...t }));
   const existing = lineupCabinets[activeCabinetIndex];
   config.id = existing?.id || 'cab-' + (nextCabinetId++);
