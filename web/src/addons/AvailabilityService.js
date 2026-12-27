@@ -28,7 +28,7 @@ function parseDays(value) {
   return null;
 }
 
-function normalizePeriod(period) {
+export function normalizePeriod(period) {
   if (!Array.isArray(period) || period.length === 0) {
     return { state: 'no_term', segments: [], message: '' };
   }
@@ -135,15 +135,43 @@ export class AvailabilityService {
   }
 }
 
-export function formatTerm(result) {
-  if (!result) return '—';
-  if (result.state === 'ok') {
-    const days = result.days || 0;
-    return `${days} ${pluralRu(days, ['раб. день', 'раб. дня', 'раб. дней'])}`;
+function formatDays(days) {
+  const n = Number(days);
+  return `${n} ${pluralRu(n, ['раб. день', 'раб. дня', 'раб. дней'])}`;
+}
+
+function formatSegmentLine(segment) {
+  let term = '';
+  if (segment.days != null) {
+    term = formatDays(segment.days);
+  } else if (segment.message) {
+    term = segment.message;
+  } else if (segment.rawDays != null && String(segment.rawDays).trim()) {
+    term = String(segment.rawDays).trim();
   }
-  if (result.state === 'message') return 'Уточняйте';
-  if (result.state === 'no_term') return 'Нет срока';
-  return 'Ошибка';
+
+  const qty = segment.quantity != null ? `${segment.quantity} шт` : '';
+  if (qty && term) return `${qty} — ${term}`;
+  return term || qty;
+}
+
+export function getTermLines(result) {
+  if (!result) return ['—'];
+  if (result.state === 'ok') {
+    const segments = Array.isArray(result.segments) ? result.segments : [];
+    if (segments.length > 1) {
+      const lines = segments.map(formatSegmentLine).filter(Boolean);
+      if (lines.length > 0) return lines;
+    }
+    return [formatDays(result.days || 0)];
+  }
+  if (result.state === 'message') return ['Уточняйте'];
+  if (result.state === 'no_term') return ['Нет срока'];
+  return ['Ошибка'];
+}
+
+export function formatTerm(result) {
+  return getTermLines(result).join(' ');
 }
 
 export function getTermStatusClass(result) {
@@ -158,24 +186,7 @@ export function getTermTooltip(result) {
   if (result.state === 'message') return result.message || '';
   if (result.state === 'error') return result.message || 'Ошибка запроса';
   if (result.state === 'ok' && Array.isArray(result.segments) && result.segments.length > 1) {
-    return result.segments
-      .map(segment => {
-        const qty = segment.quantity != null
-          ? `${segment.quantity} ${pluralRu(segment.quantity, ['штука', 'штуки', 'штук'])}`
-          : '';
-        let term = '';
-        if (segment.days != null) {
-          term = `${segment.days} ${pluralRu(segment.days, ['раб. день', 'раб. дня', 'раб. дней'])}`;
-        } else if (segment.message) {
-          term = segment.message;
-        } else if (segment.rawDays != null) {
-          term = String(segment.rawDays);
-        }
-        if (qty && term) return `${qty} — ${term}`;
-        return term || qty;
-      })
-      .filter(Boolean)
-      .join('\n');
+    return getTermLines(result).join('\n');
   }
   return result.message || '';
 }

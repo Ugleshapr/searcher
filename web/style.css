@@ -3937,30 +3937,6 @@ html[data-theme="dark"] {
    Motion preferences
    =================================================================== */
 
-@media (max-width: 400px) {
-  .avail-popover {
-    width: calc(100vw - 16px);
-    padding: 10px;
-  }
-
-  .avail-row {
-    grid-template-columns: 46px minmax(70px, 1fr) 54px;
-    gap: 6px;
-  }
-
-  .avail-popover.show-terms .avail-row {
-    grid-template-columns: 46px minmax(70px, 1fr) 54px 86px;
-  }
-
-  .avail-wh {
-    font-size: 12px;
-  }
-
-  .avail-term {
-    font-size: 11px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -5261,7 +5237,7 @@ html[data-theme="dark"] {
 .avail-popover {
   position: fixed;
   z-index: 3010;
-  width: 388px;
+  width: 420px;
   max-width: calc(100vw - 16px);
   padding: 12px;
   border-radius: 20px;
@@ -5306,7 +5282,7 @@ html[data-theme="dark"] {
 }
 
 .avail-popover.show-terms .avail-row {
-  grid-template-columns: 68px minmax(96px, 1fr) 64px 100px;
+  grid-template-columns: 68px minmax(96px, 1fr) 64px 132px;
 }
 
 .avail-row--head {
@@ -5482,8 +5458,26 @@ html[data-theme="dark"] {
   display: block;
 }
 
+.avail-term.is-multi {
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.avail-term__line {
+  display: block;
+  white-space: nowrap;
+}
+
+.avail-term__line + .avail-term__line {
+  margin-top: 1px;
+}
+
 .avail-term.is-success {
   color: #1f6f1f;
+}
+
+.avail-popover.show-terms .avail-term.is-success {
+  cursor: pointer;
 }
 
 .avail-term.is-warning {
@@ -5725,12 +5719,13 @@ html[data-theme="dark"] {
   }
 
   .avail-row {
-    grid-template-columns: 56px minmax(72px, 1fr) 52px;
+    grid-template-columns: 50px minmax(64px, 1fr) 46px;
     gap: 6px;
   }
 
   .avail-popover.show-terms .avail-row {
-    grid-template-columns: 56px minmax(72px, 1fr) 52px 84px;
+    grid-template-columns: 46px minmax(44px, 1fr) 44px 114px;
+    gap: 5px;
   }
 
   .avail-wh {
@@ -5739,6 +5734,10 @@ html[data-theme="dark"] {
 
   .avail-term {
     font-size: 11px;
+  }
+
+  .avail-term.is-multi {
+    font-size: 10px;
   }
 }
 

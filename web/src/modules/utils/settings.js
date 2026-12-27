@@ -104,10 +104,10 @@
     };
     const a = s * Math.min(l, 1 - l);
     const f = n => {
-      const k = (n + h * 6) % 6;
-      return l - a * Math.max(Math.min(k - 3, 1, 5 - k), -1);
+      const k = (n + h * 12) % 12;
+      return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
     };
-    return `#${toHex(f(0))}${toHex(f(2))}${toHex(f(4))}`;
+    return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;
   };
 
   const defaultColorForTheme = theme =>

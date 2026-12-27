@@ -1,11 +1,15 @@
 import {
   AvailabilityService,
   normalizeProductId,
-  formatTerm,
+  getTermLines,
   getTermStatusClass,
   getTermTooltip,
-} from './AvailabilityService.js?v=V2.4.0';
-import { WAREHOUSES, getItemStock } from '../modules/utils/warehouses.js';
+} from './AvailabilityService.js?v=V2.7.3';
+import {
+  WAREHOUSES,
+  MOSCOW_WAREHOUSE_KEY,
+  getItemStock,
+} from '../modules/utils/warehouses.js';
 import { escapeHTML } from '../modules/utils/helpers.js';
 
 const LED_STATE_DURATION_MS = 20000;
@@ -179,6 +183,9 @@ export class PriceMenu {
         this._onWarehouseClick(Number(btn.dataset.whClick));
       });
     });
+    this.termEls.forEach(cell => {
+      cell.addEventListener('click', () => this._copyTerm(cell));
+    });
     this.btnEl.addEventListener('click', () => this._onCalculate());
 
     panel.addEventListener('pointerdown', e => e.stopPropagation());
@@ -324,15 +331,13 @@ export class PriceMenu {
   }
 
   _updateButtonState() {
-    const quantities = this._readQuantities();
-    const hasSelection = Object.keys(quantities).length > 0;
     const idle = this.buttonMode === 'idle';
 
     this.labelEl.hidden = !idle;
     this.ledsEl.hidden = idle;
     this.btnEl.classList.toggle('is-loading', this.buttonMode === 'loading');
     this.btnEl.classList.toggle('is-status', this.buttonMode === 'status');
-    this.btnEl.disabled = !idle || !hasSelection || this.loading;
+    this.btnEl.disabled = !idle || this.loading;
     this.btnEl.setAttribute('aria-busy', this.buttonMode === 'loading' ? 'true' : 'false');
 
     const disableInputs = this.loading;
@@ -367,6 +372,31 @@ export class PriceMenu {
       [warehouse.key],
       { preserveResults: true }
     );
+  }
+
+  _copyTerm(cell) {
+    const index = this.termEls.indexOf(cell);
+    if (index < 0) return;
+    const warehouse = WAREHOUSES[index];
+    const result = this.results.get(warehouse?.key);
+    if (!result || result.state !== 'ok') return;
+
+    const text = getTermLines(result).join('\n');
+    if (!text) return;
+
+    const write = navigator.clipboard?.writeText?.(text);
+    if (!write) return;
+    write
+      .then(() => {
+        const prev = cell.getAttribute('title');
+        cell.setAttribute('title', 'Скопировано');
+        clearTimeout(cell._copyResetTimer);
+        cell._copyResetTimer = setTimeout(() => {
+          if (prev == null) cell.removeAttribute('title');
+          else cell.setAttribute('title', prev);
+        }, 800);
+      })
+      .catch(err => console.warn('Clipboard error:', err));
   }
 
   _setLedStates(states) {
@@ -409,11 +439,21 @@ export class PriceMenu {
         return;
       }
 
-      cell.textContent = formatTerm(result);
+      const lines = getTermLines(result);
+      cell.textContent = '';
+      cell.classList.toggle('is-multi', lines.length > 1);
+      lines.forEach(line => {
+        const lineEl = document.createElement('span');
+        lineEl.className = 'avail-term__line';
+        lineEl.textContent = line;
+        cell.appendChild(lineEl);
+      });
       const statusClass = getTermStatusClass(result);
       if (statusClass) cell.classList.add(statusClass);
-      const tooltip = getTermTooltip(result);
-      if (tooltip) cell.title = tooltip;
+      if (result.state !== 'ok') {
+        const tooltip = getTermTooltip(result);
+        if (tooltip) cell.title = tooltip;
+      }
     });
   }
 
@@ -446,11 +486,19 @@ export class PriceMenu {
   _onCalculate() {
     if (!this.isOpen || this.loading || this.buttonMode !== 'idle') return;
 
-    const quantities = this._readQuantities();
-    const selectedKeys = WAREHOUSES
+    let quantities = this._readQuantities();
+    let selectedKeys = WAREHOUSES
       .filter(w => Number(quantities[w.key]) > 0)
       .map(w => w.key);
-    if (!selectedKeys.length) return;
+
+    if (!selectedKeys.length) {
+      const moscowIndex = WAREHOUSES.findIndex(w => w.key === MOSCOW_WAREHOUSE_KEY);
+      if (moscowIndex < 0) return;
+      const moscowInput = this.inputs[moscowIndex];
+      if (moscowInput) moscowInput.value = '1';
+      quantities = { [MOSCOW_WAREHOUSE_KEY]: 1 };
+      selectedKeys = [MOSCOW_WAREHOUSE_KEY];
+    }
 
     this._startSearch(quantities, selectedKeys, { preserveResults: false });
   }
